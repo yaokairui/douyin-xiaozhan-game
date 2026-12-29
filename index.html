@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="openplay-orientation" content="portrait" />
+    <title>别咬小骑士</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      html,
+      body,
+      canvas {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        display: block;
+        background: #a3d657;
+      }
+      canvas {
+        touch-action: pan-y;
+        -webkit-tap-highlight-color: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" aria-label="别咬小骑士，点击宝箱开剑，守住他！"></canvas>
+    <script src="douyin-interact-bridge-sdk.js"></script>
+    <script src="src/battle.js"></script>
+    <script src="src/audio.js"></script>
+    <script src="src/view.js"></script>
+    <script src="scenes/feed.js"></script>
+    <script src="main.js"></script>
+  </body>
+</html>

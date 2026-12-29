@@ -1,0 +1,11 @@
+work/
+outputs/
+node_modules/
+.venv/
+.DS_Store
+*.zip
+*.dat
+*.wav
+.env*
+.douyin-interact-bridge-cli/
+.gitkeep
