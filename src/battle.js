@@ -48,26 +48,26 @@
     [2, 72, 4, 1.55, 5],
     [3, 78, 5, 1.45, 5],
     [4, 84, 6, 1.35, 6],
-    [28, 90, 7, 1.22, 7],
-    [42, 96, 8, 1.14, 8],
-    [70, 102, 9, 1.06, 9],
-    [165, 110, 10, 0.94, 10],
-    [285, 118, 11, 0.87, 11],
-    [405, 126, 12, 0.8, 12],
-    [165, 128, 10, 0.86, 14],
+    [32, 90, 7, 1.22, 7],
+    [52, 96, 8, 1.14, 8],
+    [86, 102, 9, 1.06, 9],
+    [205, 110, 10, 0.94, 10],
+    [365, 118, 11, 0.87, 11],
+    [530, 126, 12, 0.8, 12],
+    [220, 128, 10, 0.86, 14],
   ];
   const prices = [50, 100, 200, 400];
-  // Damage, physical length, blade count, turns per second, central thrust limit.
+  // Damage, fixed length, blade count, turns per second. Only lightning travels beyond the tip.
   const blades = [
     null,
-    [1, 62, 1, 0.78, 142],
-    [2, 77, 2, 0.85, 145],
-    [4, 94, 3, 0.92, 151],
-    [8, 112, 4, 0.99, 158],
-    [16, 132, 5, 1.06, 167],
-    [32, 154, 6, 1.13, 178],
+    [1, 142, 1, 0.78],
+    [2, 150, 2, 0.85],
+    [4, 159, 3, 0.92],
+    [8, 169, 4, 0.99],
+    [16, 180, 5, 1.06],
+    [32, 192, 6, 1.13],
     [6, 88, 3, 1.08, 360],
-  ].map((b) => b && { damage: b[0], radius: b[1], count: b[2], rate: b[3], limit: b[4] });
+  ].map((b) => b && { damage: b[0], length: b[1], count: b[2], rate: b[3], reach: b[4] ?? b[1] });
   const LOCK = -1,
     CHEST = -2,
     THUNDER = 7;
@@ -161,7 +161,8 @@
   // Swept segment vs. a circular target. Fold rotational symmetry into one sector.
   // The closest point can lie on the ray or at its tip. Contact is latched
   // until the edge has cleared the target, independent of the display frame rate.
-  function swept(b, angle, step, origin, p, r, reach) {
+  function swept(b, angle, step, origin, p, r) {
+    const reach = b.reach;
     const dx = p.x - origin.x,
       dy = p.y - origin.y;
     const d = Math.hypot(dx, dy);
@@ -172,29 +173,6 @@
     const along = Math.min(reach, Math.max(0, d * Math.cos(offset)));
     return (d * Math.sin(offset)) ** 2 + (d * Math.cos(offset) - along) ** 2 <= r * r;
   }
-  function range(level, i) {
-    const b = blades[level];
-    return i === 4 || level === THUNDER ? b.limit : b.radius;
-  }
-  // Centre blades retract between passes. Render and collision use the same
-  // per-blade extension. At 60 Hz the full-reach sector spans a whole step.
-  function bladeLength(g, i, angle) {
-    const n = g.slots[i],
-      b = blades[n];
-    if (n === THUNDER) return b.limit;
-    if (i !== 4) return b.radius;
-    let reach = b.radius;
-    const dx = Math.cos(angle),
-      dy = Math.sin(angle);
-    for (const e of g.enemies) {
-      const d = Math.hypot(e.x, e.y);
-      if (d > b.limit + (e.elite ? 22 : 15)) continue;
-      const cosine = (e.x * dx + e.y * dy) / d;
-      const k = Math.min(1, Math.max(0, (cosine - 0.84) / (0.96 - 0.84)));
-      reach = Math.max(reach, b.radius + (b.limit - b.radius) * k * k * (3 - 2 * k));
-    }
-    return reach;
-  }
   function spawnBox(g, emit) {
     if (g.boxes.filter(Boolean).length >= 2) return;
     const options = [];
@@ -204,10 +182,7 @@
       g.slots.forEach((level, j) => {
         if (level <= 0) return;
         const b = blades[level];
-        if (
-          Math.hypot(cells[i].x - cells[j].x, cells[i].y - cells[j].y) <=
-          (level === THUNDER ? b.limit : b.radius) + 21
-        )
+        if (Math.hypot(cells[i].x - cells[j].x, cells[i].y - cells[j].y) <= b.reach + 21)
           power += b.damage * b.count;
       });
       if (power) options.push({ i, max: Math.max(3, Math.ceil(power * 1.5)) });
@@ -224,11 +199,7 @@
     g.angles[i] = (g.angles[i] + TAU - step) % TAU;
     const current = [];
     function strike(p, target, id, r) {
-      const angle = g.angles[i],
-        spacing = TAU / b.count;
-      const j = Math.round((Math.atan2(p.y - origin.y, p.x - origin.x) - angle - step / 2) / spacing);
-      const reach = bladeLength(g, i, angle + j * spacing);
-      if (!swept(b, angle, step, origin, p, r, reach)) return;
+      if (!swept(b, g.angles[i], step, origin, p, r)) return;
       current.push(id);
       if (g.contacts[i].includes(id)) return;
       target.hp -= b.damage;
@@ -306,8 +277,6 @@
     bed,
     warning,
     pitch,
-    bladeLength,
-    range,
     unlock,
     drop,
     tick,

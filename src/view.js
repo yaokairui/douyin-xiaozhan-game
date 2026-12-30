@@ -343,33 +343,29 @@
       if (box.max <= 8)
         for (let j = 1; j < box.max; j++) rect(-22 + (44 * j) / box.max, -27, 1, 6, 0, dark);
     }
-    // The playable world ends just outside the track. Keep the HUD free of blades.
-    function edgeLength(p, a, reach) {
-      const dx = Math.cos(a),
-        dy = Math.sin(a);
-      return Math.min(
-        reach,
-        (dx > 0 ? 170 - p.x : 170 + p.x) / Math.abs(dx),
-        (dy > 0 ? 170 - p.y : 170 + p.y) / Math.abs(dy),
-      );
-    }
-    function rotor(i, p, bladeTotal, ghost) {
+    function rotor(i, bladeTotal, ghost) {
       const n = g.slots[i],
         b = Ring.blades[n],
         col = colors[n],
         electric = n === Ring.THUNDER;
-      const busy = bladeTotal >= 7;
+      // Keep idle lightning inside the path. Impact bolts still end on the target.
+      if (electric) {
+        const origin = Ring.cells[i];
+        c.beginPath();
+        c.rect(-170 - origin.x, -170 - origin.y, 340, 340);
+        c.clip();
+      }
+      const busy = bladeTotal >= 4;
       const fade =
         busy && n !== Ring.THUNDER && g.slots.some((level) => level > n && level < Ring.THUNDER);
       for (let j = 0; j < b.count; j++) {
         const a = g.angles[i] + (TAU * j) / b.count;
-        const reach = edgeLength(p, a, Ring.bladeLength(g, i, a));
-        const len = electric ? Math.min(reach, b.radius) : reach;
-        const width = (busy ? 3.2 : 4.5) + 0.23 * n;
+        const len = b.length;
+        const width = (busy ? 2.7 : 3.6) + 0.24 * n;
         c.save();
         c.rotate(a);
-        c.globalAlpha = ghost ? 0.3 : fade ? 0.6 : busy ? 0.86 : 1;
-        const trail = busy ? 0.16 : 0.31;
+        c.globalAlpha = ghost ? 0.3 : fade ? 0.49 : busy ? 0.82 : 1;
+        const trail = busy ? 0.105 : 0.22;
         const glow = c.createLinearGradient(0, 0, 0, len * trail);
         glow.addColorStop(0, col + (busy ? '65' : 'b0'));
         glow.addColorStop(1, col + '00');
@@ -392,9 +388,9 @@
         poly([16, -4, 20, -8, 24, -9, 22, 0, 24, 9, 20, 8, 16, 4], '#ffcb3a', '#613720', 1.35);
         if (electric) {
           const pts = [len - 10, 0];
-          for (let x = len; x < reach; x += 13) pts.push(x, 4 * Math.sin(x * 4 + Math.floor(24 * t)));
-          pts.push(reach, 0);
-          c.globalAlpha *= busy ? 0.46 : 0.68;
+          for (let x = len; x < b.reach; x += 13) pts.push(x, 4 * Math.sin(x * 4 + Math.floor(24 * t)));
+          pts.push(b.reach, 0);
+          c.globalAlpha *= busy ? 0.34 : 0.6;
           poly(pts, null, '#4444d9', 3);
           poly(pts, null, '#b6ffff', 1.6);
         }
@@ -658,9 +654,17 @@
           const bladeTotal = g.slots.reduce((sum, n) => sum + (n > 0 ? Ring.blades[n].count : 0), 0);
           road(danger);
           Ring.cells.forEach(tile);
+          // Draw full-length blades even at the edge. Only mask the HUD and the controls.
+          c.save();
+          c.beginPath();
+          const top = (hud + 23 * ui - cy) / s;
+          const bottom = (actionY - 32 * ui - cy) / s;
+          c.rect(-cx / s, top, w / s, bottom - top);
+          c.clip();
           Ring.cells.forEach((p, i) => {
-            if (g.slots[i] > 0) at(p.x, p.y, 1, () => rotor(i, p, bladeTotal, drag?.i === i));
+            if (g.slots[i] > 0) at(p.x, p.y, 1, () => rotor(i, bladeTotal, drag?.i === i));
           });
+          c.restore();
           Ring.cells.forEach((p, i) => {
             const n = g.slots[i];
             at(p.x, p.y, 1, () => {
@@ -678,7 +682,7 @@
           if (drag && g.slots[drag.i] > 0) {
             const n = g.slots[drag.i],
               p = Ring.cells[drag.target] || drag;
-            dot(p.x, p.y, Ring.range(n, drag.target), '#3effda25', '#fffec7', 2);
+            dot(p.x, p.y, Ring.blades[n].reach, '#3effda25', '#fffec7', 2);
             if (drag.target >= 0 && g.slots[drag.target] >= 0)
               rect(p.x - 37, p.y - 37, 74, 74, 8, null, '#fffdd5', 4);
             at(drag.x, drag.y, 1.15, () => hub(n));
