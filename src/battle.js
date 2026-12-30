@@ -67,10 +67,14 @@
     [16, 168, 5, 1.06],
     [32, 186, 6, 1.13],
     [6, 88, 3, 1.08, 360],
+    [12, 112, 4, 1.15, 360],
+    [24, 136, 5, 1.22, 360],
   ].map((b) => b && { damage: b[0], length: b[1], count: b[2], rate: b[3], reach: b[4] ?? b[1] });
   const LOCK = -1,
     CHEST = -2,
-    THUNDER = 7;
+    MAX_NORMAL = 6,
+    THUNDER = 7,
+    MAX_BLADE = blades.length - 1;
   function start() {
     return {
       slots: [LOCK, 0, LOCK, 0, 0, 1, LOCK, 0, LOCK],
@@ -97,9 +101,10 @@
     const validSlots =
       Array.isArray(g.slots) &&
       g.slots.length === 9 &&
-      g.slots.every((n) => Number.isInteger(n) && n >= CHEST && n <= THUNDER);
+      g.slots.every((n) => Number.isInteger(n) && n >= CHEST && n <= MAX_BLADE);
     return (
       validSlots &&
+      (g.highest === 0 || Boolean(blades[g.highest])) &&
       g.bought === 4 - g.slots.filter((n) => n === LOCK).length &&
       [g.angles, g.contacts, g.boxes].every((v) => Array.isArray(v) && v.length === 9) &&
       g.angles.every(Number.isFinite) &&
@@ -142,13 +147,14 @@
     const a = g.slots[i],
       b = g.slots[j];
     if (g.end || i === j || !(a > 0) || !(b >= 0)) return;
-    if (a === b && a < 6) {
-      g.slots[j] = a + 1;
+    if (a === b && a !== MAX_NORMAL && a < MAX_BLADE) {
+      const next = a + 1;
+      g.slots[j] = next;
       g.slots[i] = 0;
       g.contacts[i] = [];
       g.contacts[j] = [];
-      g.highest = Math.max(g.highest, a + 1);
-      emit('merge', cells[j], { level: a + 1 });
+      if (!g.highest || blades[next].damage > blades[g.highest].damage) g.highest = next;
+      emit('merge', cells[j], { level: next });
     } else {
       [g.slots[i], g.slots[j]] = [b, a];
       [g.angles[i], g.angles[j]] = [g.angles[j], g.angles[i]];

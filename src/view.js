@@ -2,7 +2,23 @@
   const TAU = 2 * Math.PI,
     dark = '#442337',
     bark = '#5b321e';
-  const colors = ['', '#5bdcff', '#55fb9f', '#ae7aff', '#ff7852', '#ffd249', '#ff58ab', '#9cfaff'];
+  const colors = [
+    '',
+    '#5bdcff',
+    '#55fb9f',
+    '#ae7aff',
+    '#ff7852',
+    '#ffd249',
+    '#ff58ab',
+    '#9cfaff',
+    '#ffe65c',
+    '#ff7bff',
+  ];
+  const bolts = [
+    ['#4444d9', '#b6ffff', '#5367ff', '#7dfbff'],
+    ['#7a3bff', '#fff07c', '#8d42ff', '#ffe96b'],
+    ['#c824ff', '#ffffff', '#e02fff', '#ffb8ff'],
+  ];
   function load(path) {
     const img = new Image();
     const asset = {};
@@ -347,7 +363,7 @@
       const n = g.slots[i],
         b = Ring.blades[n],
         col = colors[n],
-        electric = n === Ring.THUNDER;
+        electric = n >= Ring.THUNDER;
       // Keep idle lightning inside the path. Impact bolts still end on the target.
       if (electric) {
         const origin = Ring.cells[i];
@@ -357,7 +373,7 @@
       }
       const busy = bladeTotal >= 6;
       const fade =
-        busy && n !== Ring.THUNDER && g.slots.some((level) => level > n && level < Ring.THUNDER);
+        busy && !electric && g.slots.some((level) => level > n && level < Ring.THUNDER);
       for (let j = 0; j < b.count; j++) {
         const a = g.angles[i] + (TAU * j) / b.count;
         const len = b.length,
@@ -391,24 +407,29 @@
         poly([26, 1, tip, 1, 26, width - 0.5], '#36396a52');
         poly([16, -4, 20, -8, 24, -9, 22, 0, 24, 9, 20, 8, 16, 4], '#ffcb3a', '#613720', 1.35);
         if (electric) {
+          const tier = n - Ring.THUNDER,
+            [outerCol, innerCol] = bolts[tier];
           const pts = [len - 10, 0];
-          for (let x = len; x < b.reach; x += 13) pts.push(x, 4 * Math.sin(x * 4 + Math.floor(24 * t)));
+          for (let x = len; x < b.reach; x += 13)
+            pts.push(x, (4 + tier * 0.8) * Math.sin(x * 4 + Math.floor(24 * t)));
           pts.push(b.reach, 0);
-          c.globalAlpha *= busy ? 0.34 : 0.6;
-          poly(pts, null, '#4444d9', 3);
-          poly(pts, null, '#b6ffff', 1.6);
+          c.globalAlpha *= busy ? 0.38 : 0.64;
+          poly(pts, null, outerCol, 3 + tier * 0.45);
+          poly(pts, null, innerCol, 1.6 + tier * 0.25);
         }
         c.restore();
       }
     }
     function hub(n) {
       const col = colors[n],
-        b = Ring.blades[n];
+        b = Ring.blades[n],
+        electric = n >= Ring.THUNDER,
+        coreTop = electric ? ['#893dee', '#b84dff', '#e0289f'][n - Ring.THUNDER] : '#3c5271';
       dot(0, 2, 18, '#5a341d', '#4e2b1b', 2);
       dot(0, 0, 18, gradient(-18, 36, '#ffffb8', '#fdbb18', '#b55213'), '#653013', 1.8);
-      dot(0, 0, 14, gradient(-14, 28, n === Ring.THUNDER ? '#893dee' : '#3c5271', '#18203b'), col, 2.4);
+      dot(0, 0, 14, gradient(-14, 28, coreTop, '#18203b'), col, 2.4);
       text(String(b.damage), 0, -1, 17, '#fff', null);
-      if (n === Ring.THUNDER)
+      if (electric)
         poly([12, -25, 23, -25, 17, -18, 23, -18, 9, -4, 13, -15, 7, -15], '#fffa72', '#6437bd', 1.7);
     }
     function hero(danger) {
@@ -466,7 +487,7 @@
         hurt = 0.42;
         shake = 0.22;
       }
-      if (type === 'open' && data.level === Ring.THUNDER) {
+      if ((type === 'open' || type === 'merge') && data.level >= Ring.THUNDER) {
         shake = 0.4;
         flash = 0.46;
       }
@@ -483,7 +504,9 @@
           dy = e.y - a.y;
         c.save();
         c.globalAlpha = 1 - u / 0.17;
-        if (n === Ring.THUNDER) {
+        if (n >= Ring.THUNDER) {
+          const tier = n - Ring.THUNDER,
+            [, , hitOuter, hitInner] = bolts[tier];
           pts[0] += dx * 0.66;
           pts[1] += dy * 0.66;
           for (let j = 9; j < 12; j++) {
@@ -491,8 +514,8 @@
             pts.push(a.x + (dx * j) / 12 + z, a.y + (dy * j) / 12 - z);
           }
           pts.push(e.x, e.y);
-          poly(pts, null, '#5367ff', 5);
-          poly(pts, null, '#7dfbff', 3);
+          poly(pts, null, hitOuter, 5 + tier * 0.7);
+          poly(pts, null, hitInner, 3 + tier * 0.4);
           poly(pts, null, 'white', 1.3);
         } else {
           at(e.x, e.y, 1, () => {
@@ -607,14 +630,10 @@
       });
     }
     function controls(drag) {
-      const msg = drag
-        ? g.slots[drag.i] === Ring.THUNDER
-          ? '雷霆剑 · 全场扫击'
-          : '单刃伤害 ' +
-            Ring.blades[g.slots[drag.i]].damage +
-            ' · ' +
-            Ring.blades[g.slots[drag.i]].count +
-            ' 刃'
+      const n = drag ? g.slots[drag.i] : 0,
+        b = n > 0 ? Ring.blades[n] : null;
+      const msg = b
+        ? (n >= Ring.THUNDER ? '雷霆剑 · 单刃伤害 ' : '单刃伤害 ') + b.damage + ' · ' + b.count + ' 刃'
         : '拖动相同数字的剑合成';
       at(cx, actionY - 6 * ui, ui, () => {
         text(msg, 0, -5, 17, '#fffde7', '#355527', 4);
@@ -641,7 +660,21 @@
           bark,
           4,
         );
-        text('雷霆剑  ' + (g.thunder ? '已获得' : '未获得'), 0, 92, 17, '#fffbd7', bark, 4);
+        const maxThunder = Math.max(0, ...g.slots.filter((n) => n >= Ring.THUNDER));
+        text(
+          '雷霆剑  ' +
+            (!g.thunder
+              ? '未获得'
+              : maxThunder > Ring.THUNDER
+                ? '已合成 · 伤害 ' + Ring.blades[maxThunder].damage
+                : '已获得'),
+          0,
+          92,
+          17,
+          '#fffbd7',
+          bark,
+          4,
+        );
       });
     }
     function draw(game, mode, dt, failed) {
