@@ -355,26 +355,30 @@
         c.rect(-170 - origin.x, -170 - origin.y, 340, 340);
         c.clip();
       }
-      const busy = bladeTotal >= 4;
+      const busy = bladeTotal >= 6;
       const fade =
         busy && n !== Ring.THUNDER && g.slots.some((level) => level > n && level < Ring.THUNDER);
       for (let j = 0; j < b.count; j++) {
         const a = g.angles[i] + (TAU * j) / b.count;
-        const len = b.length;
+        const len = b.length,
+          arc = len - 2;
         const width = (busy ? 2.7 : 3.6) + 0.24 * n;
         c.save();
         c.rotate(a);
-        c.globalAlpha = ghost ? 0.3 : fade ? 0.49 : busy ? 0.82 : 1;
-        const trail = busy ? 0.105 : 0.22;
-        const glow = c.createLinearGradient(0, 0, 0, len * trail);
+        c.globalAlpha = ghost ? 0.3 : fade ? 0.55 : busy ? 0.84 : 1;
+        const trail = busy ? 0.11 : 0.22;
+        const glow = c.createLinearGradient(0, 0, 0, arc * Math.sin(trail));
         glow.addColorStop(0, col + (busy ? '65' : 'b0'));
         glow.addColorStop(1, col + '00');
-        poly([23, 1, len, 0, len - 5, len * trail, 28, 4], glow);
+        poly(
+          [23, 1, arc, 0, arc * Math.cos(trail), arc * Math.sin(trail), 25, 25 * Math.sin(trail)],
+          glow,
+        );
         c.beginPath();
-        c.arc(0, 0, len - 2, 0, trail);
+        c.arc(0, 0, arc, 0, trail);
         finish(null, col, busy ? 1.6 : 2.7);
         c.beginPath();
-        c.arc(0, 0, len - 2, 0, trail * 0.53);
+        c.arc(0, 0, arc, 0, trail * 0.53);
         finish(null, '#fff', 1);
         const tip = len - Math.min(17, len * 0.18);
         poly(

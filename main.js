@@ -2,7 +2,7 @@
   const ready = dy.deferFeedReady();
   const canvas = document.getElementById('game');
   const view = Ring.view(canvas);
-  const key = 'ring-sleeper-v3';
+  const key = 'ring-sleeper-v4';
   let visible = false,
     scene,
     wanted,
