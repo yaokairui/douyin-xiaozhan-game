@@ -15,9 +15,9 @@
     '#ff7bff',
   ];
   const bolts = [
-    ['#4444d9', '#b6ffff', '#5367ff', '#7dfbff'],
-    ['#7a3bff', '#fff07c', '#8d42ff', '#ffe96b'],
-    ['#c824ff', '#ffffff', '#e02fff', '#ffb8ff'],
+    ['#3b4bff', '#9cfaff', '#4c5eff', '#a6ffff'],
+    ['#7a2dff', '#ffe869', '#8a3dff', '#fff18a'],
+    ['#c91cff', '#ffffff', '#e22eff', '#ffc4ff'],
   ];
   function load(path) {
     const img = new Image();
@@ -359,32 +359,150 @@
       if (box.max <= 8)
         for (let j = 1; j < box.max; j++) rect(-22 + (44 * j) / box.max, -27, 1, 6, 0, dark);
     }
-    function rotor(i, bladeTotal, ghost) {
+    function domain(n, ghost) {
+      c.save();
+      c.globalAlpha = ghost ? 0.25 : 1;
+      if (n >= Ring.THUNDER) {
+        const tier = n - Ring.THUNDER,
+          [outerCol, innerCol] = bolts[tier],
+          pulse = 31 + tier * 2 + 2.2 * Math.sin(t * 5.5);
+        dot(0, 0, pulse, outerCol + '24', outerCol + '88', 2 + tier * 0.4);
+        const arcs = 3 + tier;
+        for (let k = 0; k < arcs; k++) {
+          const a = t * (1.8 + tier * 0.35) + (TAU * k) / arcs;
+          c.beginPath();
+          c.arc(0, 0, pulse + 2.5, a, a + 0.52);
+          finish(null, innerCol, 2 + tier * 0.3);
+        }
+      } else if (n >= 5) {
+        const r = 26 + 1.5 * Math.sin(t * 4);
+        dot(0, 0, r, colors[n] + '1c', colors[n] + '75', n === 6 ? 2.2 : 1.6);
+      }
+      c.restore();
+    }
+    function drawBladeShape(n, len, col) {
+      const tip = len - Math.min(16, len * 0.2);
+      if (n >= Ring.THUNDER) {
+        const tier = n - Ring.THUNDER,
+          [outerCol, innerCol] = bolts[tier],
+          w = 6.6 + tier * 0.9;
+        // Jagged thunderbolt greatsword with lightning-wing guard and blade-hugging arcs
+        poly(
+          [
+            14,
+            0,
+            24,
+            -w * 1.15,
+            35,
+            -w * 0.72,
+            44,
+            -w * 1.02,
+            tip,
+            -w * 0.62,
+            len,
+            0,
+            tip,
+            w * 0.62,
+            44,
+            w * 1.02,
+            35,
+            w * 0.72,
+            24,
+            w * 1.15,
+          ],
+          col,
+          '#231b4a',
+          1.7,
+        );
+        poly([25, -w * 0.75, tip, -w * 0.42, len - 2, 0, 25, 0], '#ffffffd8');
+        poly([28, 0, tip - 4, -1.7, tip + 2, 0, tip - 4, 1.7], outerCol);
+        poly(
+          [15, -5, 21, -13, 28, -14, 24, -4, 24, 4, 28, 14, 21, 13, 15, 5],
+          '#ffd84a',
+          '#4b2468',
+          1.45,
+        );
+        const arcPts = [26, 0];
+        for (let x = 35; x < len - 4; x += 10)
+          arcPts.push(x, (3.2 + tier * 0.7) * Math.sin(x * 3.1 + Math.floor(t * 28)));
+        arcPts.push(len, 0);
+        poly(arcPts, null, outerCol, 2.6);
+        poly(arcPts, null, innerCol, 1.3);
+        return;
+      }
+      if (n >= 4) {
+        // Evolved heroic greatsword: compact broad blade, glowing fuller groove, winged paladin guard
+        const w = 6.5 + (n - 4) * 0.9;
+        poly(
+          [
+            14,
+            0,
+            24,
+            -w * 1.12,
+            33,
+            -w * 0.82,
+            tip,
+            -w * 0.76,
+            len,
+            0,
+            tip,
+            w * 0.76,
+            33,
+            w * 0.82,
+            24,
+            w * 1.12,
+          ],
+          col,
+          '#2b2238',
+          1.7,
+        );
+        poly([24, -w + 0.8, tip, -w * 0.7 + 0.7, len - 2, 0, 24, 0], '#fffef5d9');
+        poly([27, 0, tip - 5, -1.8, tip + 1, 0, tip - 5, 1.8], '#fff7b2');
+        const gw = 11.5 + (n - 4) * 1.6;
+        poly(
+          [15, -4.5, 21, -gw, 28, -gw + 1.5, 24, -3.5, 24, 3.5, 28, gw - 1.5, 21, gw, 15, 4.5],
+          n === 6 ? '#ffe45e' : '#ffcb3a',
+          '#5d2f18',
+          1.45,
+        );
+        dot(21, 0, 2.6, '#fff8c9', '#703518', 1);
+        return;
+      }
+      if (n === 3) {
+        // Diamond-shouldered rune broadblade
+        const w = 5.4;
+        poly(
+          [14, 0, 24, -w, 42, -w * 1.18, tip, -w * 0.72, len, 0, tip, w * 0.72, 42, w * 1.18, 24, w],
+          col,
+          '#2a264c',
+          1.6,
+        );
+        poly([24, -w + 0.7, 42, -w * 1.08, tip, -w * 0.64, len - 2, 0, 24, 0], '#f8f3ff');
+        poly([16, -4, 21, -10.5, 26, -11, 23, 0, 26, 11, 21, 10.5, 16, 4], '#ffcf48', '#5b3322', 1.35);
+        return;
+      }
+      // Agile short dagger / twin short blades (Lv 1 & Lv 2)
+      const w = 3.8 + 0.45 * n;
+      poly([14, 0, 24, -w, tip, -w * 0.78, len, 0, tip, w * 0.78, 24, w], col, '#28314e', 1.6);
+      poly([24, -w + 0.7, tip, -w * 0.78 + 0.7, len - 2, 0, 24, 0], '#f7ffff');
+      poly([26, 1, tip, 1, 26, w - 0.5], '#36396a48');
+      poly([16, -4, 20, -8, 24, -8.8, 22, 0, 24, 8.8, 20, 8, 16, 4], '#ffcb3a', '#613720', 1.35);
+    }
+    function rotor(i, ghost) {
       const n = g.slots[i],
         b = Ring.blades[n],
-        col = colors[n],
-        electric = n >= Ring.THUNDER;
-      // Keep idle lightning inside the path. Impact bolts still end on the target.
-      if (electric) {
-        const origin = Ring.cells[i];
-        c.beginPath();
-        c.rect(-170 - origin.x, -170 - origin.y, 340, 340);
-        c.clip();
-      }
-      const busy = bladeTotal >= 6;
-      const fade =
-        busy && !electric && g.slots.some((level) => level > n && level < Ring.THUNDER);
+        col = colors[n];
+      domain(n, ghost);
       for (let j = 0; j < b.count; j++) {
         const a = g.angles[i] + (TAU * j) / b.count;
         const len = b.length,
-          arc = len - 2;
-        const width = (busy ? 2.7 : 3.6) + 0.24 * n;
+          arc = len - 2,
+          trail = n >= 4 ? 0.16 : 0.2;
         c.save();
         c.rotate(a);
-        c.globalAlpha = ghost ? 0.3 : fade ? 0.55 : busy ? 0.84 : 1;
-        const trail = busy ? 0.11 : 0.22;
+        c.globalAlpha = ghost ? 0.3 : 1;
         const glow = c.createLinearGradient(0, 0, 0, arc * Math.sin(trail));
-        glow.addColorStop(0, col + (busy ? '65' : 'b0'));
+        glow.addColorStop(0, col + '8c');
         glow.addColorStop(1, col + '00');
         poly(
           [23, 1, arc, 0, arc * Math.cos(trail), arc * Math.sin(trail), 25, 25 * Math.sin(trail)],
@@ -392,33 +510,44 @@
         );
         c.beginPath();
         c.arc(0, 0, arc, 0, trail);
-        finish(null, col, busy ? 1.6 : 2.7);
+        finish(null, col, 2.3);
         c.beginPath();
-        c.arc(0, 0, arc, 0, trail * 0.53);
+        c.arc(0, 0, arc, 0, trail * 0.5);
         finish(null, '#fff', 1);
-        const tip = len - Math.min(17, len * 0.18);
-        poly(
-          [14, 0, 24, -width, tip, -width * 0.8, len, 0, tip, width * 0.8, 24, width],
-          col,
-          '#28314e',
-          busy ? 1.25 : 1.65,
-        );
-        poly([24, -width + 0.7, tip, -width * 0.8 + 0.7, len - 2, 0, 24, 0], '#f7ffff');
-        poly([26, 1, tip, 1, 26, width - 0.5], '#36396a52');
-        poly([16, -4, 20, -8, 24, -9, 22, 0, 24, 9, 20, 8, 16, 4], '#ffcb3a', '#613720', 1.35);
-        if (electric) {
-          const tier = n - Ring.THUNDER,
-            [outerCol, innerCol] = bolts[tier];
-          const pts = [len - 10, 0];
-          for (let x = len; x < b.reach; x += 13)
-            pts.push(x, (4 + tier * 0.8) * Math.sin(x * 4 + Math.floor(24 * t)));
-          pts.push(b.reach, 0);
-          c.globalAlpha *= busy ? 0.38 : 0.64;
-          poly(pts, null, outerCol, 3 + tier * 0.45);
-          poly(pts, null, innerCol, 1.6 + tier * 0.25);
-        }
+        drawBladeShape(n, len, col);
         c.restore();
       }
+    }
+    function drawSlash(s) {
+      const progress = 1 - s.left / s.max,
+        fade = progress < 0.08 ? progress / 0.08 : s.left < 30 ? s.left / 30 : 1,
+        col = colors[s.level],
+        R = s.r * 0.94,
+        tx = -R * 0.34,
+        ty = R * 0.95;
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(s.a);
+      c.globalAlpha = Math.max(0, Math.min(1, fade));
+      // Soft outer crescent aura
+      c.beginPath();
+      c.moveTo(tx, -ty);
+      c.quadraticCurveTo(R * 0.96, 0, tx, ty);
+      c.quadraticCurveTo(R * 0.18, 0, tx, -ty);
+      finish(col + '52', null, 0);
+      // Tapered razor crescent moon body (both ends meet at needle-sharp points)
+      c.beginPath();
+      c.moveTo(tx, -ty);
+      c.quadraticCurveTo(R * 0.86, 0, tx, ty);
+      c.quadraticCurveTo(R * 0.34, 0, tx, -ty);
+      finish(col, col, 1.6);
+      // White-hot leading blade edge
+      c.beginPath();
+      c.moveTo(tx * 0.85, -ty * 0.82);
+      c.quadraticCurveTo(R * 0.78, 0, tx * 0.85, ty * 0.82);
+      c.quadraticCurveTo(R * 0.52, 0, tx * 0.85, -ty * 0.82);
+      finish('#ffffffeb', null, 0);
+      c.restore();
     }
     function hub(n) {
       const col = colors[n],
@@ -495,38 +624,58 @@
     }
     function fx(e) {
       const u = e.age;
+      if (e.type === 'chain') {
+        if (u > 0.24) return;
+        const tier = Math.max(0, (e.level || Ring.THUNDER) - Ring.THUNDER),
+          [glowCol, coreCol, hitOuter, hitInner] = bolts[tier],
+          alpha = 1 - u / 0.24;
+        c.save();
+        c.globalAlpha = alpha;
+        for (let m = 0; m < e.nodes.length - 1; m++) {
+          const a = e.nodes[m],
+            b = e.nodes[m + 1],
+            dx = b.x - a.x,
+            dy = b.y - a.y,
+            dist = Math.max(1, Math.hypot(dx, dy)),
+            nx = -dy / dist,
+            ny = dx / dist,
+            steps = Math.max(3, Math.min(8, Math.round(dist / 22))),
+            pts = [a.x, a.y];
+          for (let k = 1; k < steps; k++) {
+            const f = k / steps,
+              jag = (6 + tier * 1.4) * Math.sin(k * 37 + m * 19 + Math.floor(t * 45));
+            pts.push(a.x + dx * f + nx * jag, a.y + dy * f + ny * jag);
+          }
+          pts.push(b.x, b.y);
+          poly(pts, null, glowCol + '66', 9.5 + tier * 1.4);
+          poly(pts, null, hitOuter, 4.8 + tier * 0.8);
+          poly(pts, null, hitInner, 2.6 + tier * 0.4);
+          poly(pts, null, '#ffffff', 1.3);
+        }
+        for (let m = 1; m < e.nodes.length; m++) {
+          const p = e.nodes[m];
+          dot(p.x, p.y, 10 + u * 52, null, coreCol, 2.6 * alpha + 0.4);
+          star(p.x, p.y, 16 * alpha + 4, '#ffffff');
+        }
+        c.restore();
+        return;
+      }
       if (e.type === 'hit') {
-        if (u > 0.17) return;
+        if (e.chain || u > 0.17) return;
         const a = e.from,
-          pts = [a.x, a.y],
           n = e.level,
           dx = e.x - a.x,
           dy = e.y - a.y;
         c.save();
         c.globalAlpha = 1 - u / 0.17;
-        if (n >= Ring.THUNDER) {
-          const tier = n - Ring.THUNDER,
-            [, , hitOuter, hitInner] = bolts[tier];
-          pts[0] += dx * 0.66;
-          pts[1] += dy * 0.66;
-          for (let j = 9; j < 12; j++) {
-            const z = 5 * Math.sin(j * 48 + Math.floor(t * 50));
-            pts.push(a.x + (dx * j) / 12 + z, a.y + (dy * j) / 12 - z);
+        at(e.x, e.y, 1, () => {
+          c.rotate(Math.atan2(dy, dx));
+          for (let j = 0; j < 5; j++) {
+            c.rotate(TAU / 5);
+            poly([3 + u * 65, 0, 15 + u * 90, 1], null, j % 2 ? colors[n] : '#fff7b7', 2.7);
           }
-          pts.push(e.x, e.y);
-          poly(pts, null, hitOuter, 5 + tier * 0.7);
-          poly(pts, null, hitInner, 3 + tier * 0.4);
-          poly(pts, null, 'white', 1.3);
-        } else {
-          at(e.x, e.y, 1, () => {
-            c.rotate(Math.atan2(dy, dx));
-            for (let j = 0; j < 5; j++) {
-              c.rotate(TAU / 5);
-              poly([3 + u * 65, 0, 15 + u * 90, 1], null, j % 2 ? colors[n] : '#fff7b7', 2.7);
-            }
-          });
-        }
-        star(e.x, e.y, 15, '#fffed3');
+        });
+        star(e.x, e.y, 14, '#fffed3');
         c.restore();
         return;
       }
@@ -632,9 +781,13 @@
     function controls(drag) {
       const n = drag ? g.slots[drag.i] : 0,
         b = n > 0 ? Ring.blades[n] : null;
-      const msg = b
-        ? (n >= Ring.THUNDER ? '雷霆剑 · 单刃伤害 ' : '单刃伤害 ') + b.damage + ' · ' + b.count + ' 刃'
-        : '拖动相同数字的剑合成';
+      const msg = !b
+        ? '拖动相同数字的剑合成'
+        : b.mode === 'chain'
+          ? '雷霆剑 · 伤害 ' + b.damage + ' · ' + b.extra + ' 目标闪电链'
+          : b.mode === 'wave'
+            ? '圣剑剑气 · 伤害 ' + b.damage + ' · 远程穿透'
+            : '近战短剑 · 伤害 ' + b.damage + ' · ' + b.count + ' 刃';
       at(cx, actionY - 6 * ui, ui, () => {
         text(msg, 0, -5, 17, '#fffde7', '#355527', 4);
         if (!drag) {
@@ -688,10 +841,8 @@
       if (!g.end || hurt > 0 || events.some((e) => e.type === 'kill' && e.age < 0.35)) {
         at(cx + shake * 15 * Math.sin(t * 124), cy + shake * 11 * Math.cos(t * 92), s, () => {
           const danger = g.enemies.some((e) => e.hp > 0 && e.d > Ring.length - Ring.warning);
-          const bladeTotal = g.slots.reduce((sum, n) => sum + (n > 0 ? Ring.blades[n].count : 0), 0);
           road(danger);
           Ring.cells.forEach(tile);
-          // Draw full-length blades even at the edge. Only mask the HUD and the controls.
           c.save();
           c.beginPath();
           const top = (hud + 23 * ui - cy) / s;
@@ -699,8 +850,9 @@
           c.rect(-cx / s, top, w / s, bottom - top);
           c.clip();
           Ring.cells.forEach((p, i) => {
-            if (g.slots[i] > 0) at(p.x, p.y, 1, () => rotor(i, bladeTotal, drag?.i === i));
+            if (g.slots[i] > 0) at(p.x, p.y, 1, () => rotor(i, drag?.i === i));
           });
+          if (g.slashes) g.slashes.forEach(drawSlash);
           c.restore();
           Ring.cells.forEach((p, i) => {
             const n = g.slots[i];
@@ -736,7 +888,9 @@
       }
       for (const e of events) e.age += dt;
       events = events.filter(
-        (e) => e.age < (e.type === 'hit' ? 0.18 : e.type === 'short' ? 0.34 : 0.65),
+        (e) =>
+          e.age <
+          (e.type === 'hit' ? 0.18 : e.type === 'chain' ? 0.25 : e.type === 'short' ? 0.34 : 0.65),
       );
       flash = Math.max(0, flash - dt);
       hurt = Math.max(0, hurt - dt);

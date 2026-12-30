@@ -41,7 +41,7 @@
     save,
     emit(type, p, data) {
       view.effect(type, p, data);
-      Ring.sound.cue(type);
+      Ring.sound.cue(type === 'chain' ? 'hit' : type);
     },
     restart() {
       app.game = Ring.start();
