@@ -52,7 +52,7 @@
       const m = w * mode.margin;
       area = snapshot?.safeArea
         ? bounds(snapshot.safeArea)
-        : { left: m, top: h * 0.105, right: w - m, bottom: h * (1 - mode.bottom) };
+        : { left: m, top: h * 0.09, right: w - m, bottom: h * (1 - mode.bottom) };
       avoid = (snapshot?.avoidAreas || []).map((a) => bounds(a.rect || a));
       let top = area.top,
         bottom = area.bottom;
@@ -77,9 +77,9 @@
       actionW = Math.max(88, Math.min(217 * ui, span(actionY - actionH / 2, bottom) * 2 - 4));
       hud = top + 21 * ui;
       const a = hud + 26 * ui,
-        b = actionY - actionH / 2;
-      s = Math.max(0.1, Math.min(w / 358, (b - a) / 418, span(a, b) / 106));
-      cy = (a + b) / 2 + (Ring.extra / 2) * s;
+        b = actionY - actionH / 2 + 6 * ui;
+      s = Math.max(0.1, Math.min(w / 348, (b - a) / 404, span(a, b) / 118));
+      cy = (a + b) / 2 + 24 * s;
       ui = Math.max(0.1, Math.min(ui, span(top, a) / 129));
     }
     const safe = (p) => inside(p, area) && !avoid.some((r) => inside(p, r));
@@ -88,7 +88,9 @@
       safe(p) && Math.abs(p.x - cx) <= actionW / 2 && Math.abs(p.y - actionY) <= actionH / 2;
     function cellAt(p) {
       const q = world(p);
-      return Ring.cells.findIndex((b) => Math.abs(b.x - q.x) < 34 && Math.abs(b.y - q.y) < 34);
+      return Ring.cells.findIndex(
+        (b) => Math.abs(b.x - q.x) < Ring.pitch / 2 && Math.abs(b.y - q.y) < Ring.pitch / 2,
+      );
     }
     function at(x, y, k, fn) {
       c.save();
@@ -210,78 +212,77 @@
       }
       c.globalAlpha = 1;
     }
-    function road() {
-      const extra = Ring.extra;
-      rect(-171, -166 - extra, 342, 342 + extra, 73, '#598332');
-      rect(-170, -170 - extra, 340, 340 + extra, 72, '#edb867', '#91632e', 2);
+    function road(danger) {
+      rect(-167, -163, 334, 334, 63, '#567b2a');
+      rect(-166, -166, 332, 332, 62, '#e7ad58', '#89572a', 2);
       rect(
-        -166,
-        -166 - extra,
-        332,
-        332 + extra,
-        68,
-        gradient(-166 - extra, 332 + extra, '#ffda88', '#f5bb6d', '#ffce81'),
-        '#ffea98',
-        3,
+        -163,
+        -163,
+        326,
+        326,
+        59,
+        gradient(-163, 326, '#ffdc8f', '#f2b66b', '#ffcd7d'),
+        '#ffedac',
+        2.5,
       );
-      for (let i = 0; i < 131; i++) {
-        const p = Ring.point((i * Ring.length) / 131),
-          k = 1 + 0.11 * Math.sin(71 * i);
-        dot(
-          p.x * k,
-          (p.y + extra / 2) * k - extra / 2,
-          0.6 + (i % 4) * 0.35,
-          i % 2 ? '#e9a558' : '#ffe69a',
-        );
+      const end = Ring.point(Ring.length);
+      // The path branches off towards the pillow, away from the spawn point.
+      for (const [width, color] of [
+        [37, '#a56e31'],
+        [34, '#fff1b5'],
+        [30, '#ffda8c'],
+      ])
+        poly([-57, -143, end.x, end.y], null, color, width);
+      for (let i = 0; i < 120; i++) {
+        const p = Ring.point((i * Ring.length) / 120),
+          k = 1 + 0.075 * Math.sin(71 * i);
+        dot(p.x * k, p.y * k, 0.6 + (i % 4) * 0.32, i % 2 ? '#e7a450' : '#ffe69a');
       }
-      for (let i = 0; i < 66; i++) {
-        const a = Ring.point((i * Ring.length) / 66),
-          b = Ring.point(((i + 0.52) * Ring.length) / 66);
-        poly([a.x, a.y, b.x, b.y], null, '#fff6c3', 3.2);
+      const alarm = 0.5 + Math.sin(t * 12) * 0.5;
+      for (let i = 0; i < 59; i++) {
+        const d = (i * Ring.length) / 59;
+        const a = Ring.point(d),
+          b = Ring.point(d + 9);
+        const urgent = d > Ring.length - Ring.warning && danger > 0;
+        poly([a.x, a.y, b.x, b.y], null, urgent ? '#e93920' : '#fff9ca', urgent ? 3.6 + alarm : 3);
       }
       for (const [x, y, angle] of [
-        [65, -204, 0],
-        [144, 30, Math.PI / 2],
-        [-65, 144, Math.PI],
-        [-144, -90, -Math.PI / 2],
-      ])
+        [91, -146, 0],
+        [146, 10, Math.PI / 2],
+        [-26, 146, Math.PI],
+        [-146, -36, -Math.PI / 2],
+        [-64, -146, 0],
+      ]) {
         at(x, y, 1, () => {
           c.rotate(angle);
-          poly([-4, -5, 2, 0, -4, 5], null, '#fffadd', 3.4);
-        });
-      rect(-121, -116 - extra, 242, 242 + extra, 20, '#744e32', '#75522b');
-      rect(-120, -120 - extra, 240, 240 + extra, 17, '#79724d', '#5d5539', 2.4);
-      rect(-106, -166, 212, 67, 9, gradient(-166, 65, '#547944', '#9ccd5c'));
-      for (const dir of [-1, 1]) {
-        at(72 * dir, -132, 1, () => {
-          for (let j = 0; j < 4; j++)
-            dot(13 * Math.cos(j * 1.4), 10 * Math.sin(j * 1.4), 7, j % 2 ? '#609531' : '#78ac37');
-          for (let j = 0; j < 5; j++)
-            dot(4 * Math.cos((j * TAU) / 5), 4 * Math.sin((j * TAU) / 5), 3, '#fffde6');
-          dot(0, 0, 3, '#ffba23');
+          poly([-4, -5, 2, 0, -4, 5], null, danger && y === -146 && x < 0 ? '#ed3923' : '#ffffde', 3.4);
         });
       }
-      at(0, -extra / 2, 1, () => {
-        for (let j = 0; j < 4; j++) {
-          const y = j % 2 ? -119 : -119 - extra / 2;
-          const x0 = j % 2 ? -104 - extra / 2 : -104;
-          for (let i = 0; i < (j % 2 ? 9 : 7); i++) {
-            const x = x0 + i * 30;
-            rect(x, y, 29, 16, 4, '#9e8b70', '#655442', 1.5);
-            rect(x + 1, y, 27, 12, 3, i % 2 ? '#d7cbb0' : '#e6dabd');
-            rect(x + 3, y, 22, 2, 1, '#fff6d7');
-            if (i % 3 === 0) poly([x + 8, y + 1, x + 10, y + 4, x + 9, y + 8], null, '#b5a688', 1.2);
-          }
-          at(x0 - 17, y - 2, 1, () => {
-            rect(0, 0, 22, 22, 5, '#a38f6b', '#625037');
-            rect(1, -1, 20, 18, 4, '#e8dbb5', '#726447', 1.5);
-            rect(4, 2, 14, 12, 3, '#cabb98', '#fff5cc', 1.5);
-            for (let k = 0; k < 7; k++)
-              dot(3 + Math.sin(k) * 6, 11 + Math.cos(k) * 7, 4, k % 2 ? '#649d32' : '#91bd35');
-          });
-          c.rotate(Math.PI / 2);
-        }
+      at(50, -146, 1, () => {
+        c.scale(0.87, 1);
+        dot(0, 0, 14, '#79503d', '#fac46c', 2);
+        dot(0, 1, 11, '#40273a', '#9f6751', 2);
+        poly([-5, -5, 1, 0, -5, 5], null, '#f6b86b', 2.6);
+        poly([2, -5, 8, 0, 2, 5], null, '#ffe69f', 2.6);
       });
+      rect(-129, -126, 258, 258, 16, '#755539', '#754926', 1.8);
+      rect(-128, -128, 256, 256, 15, '#687148', '#68523b', 2);
+      c.save();
+      for (let j = 0; j < 4; j++) {
+        for (let i = 0; i < 8; i++) {
+          const x = -116 + i * 29;
+          rect(x, -128, 28, 11, 3, '#a08c72', '#695642', 1.3);
+          rect(x + 1, -128, 26, 8, 2.5, i % 2 ? '#e3d6b9' : '#d2c4aa');
+          rect(x + 3, -128, 22, 1.8, 1, '#fff7d9');
+          if (i % 3 === 0) poly([x + 8, -127, x + 10, -124, x + 9, -121], null, '#b5a688', 1);
+        }
+        rect(-129, -129, 15, 15, 4, '#e1d0a9', '#695642', 1.5);
+        rect(-127, -127, 11, 10, 2.5, '#cabb98', '#fff6d1', 1);
+        for (let k = 0; k < 5; k++)
+          dot(-126 + Math.sin(k) * 4, -121 + Math.cos(k) * 5, 3, k % 2 ? '#639330' : '#91bd36');
+        c.rotate(Math.PI / 2);
+      }
+      c.restore();
     }
     function lock(i, cost, rich) {
       const warn = events.find(
@@ -306,7 +307,7 @@
       const n = g.slots[i],
         rich = g.gold >= Ring.prices[g.bought],
         locked = n === Ring.LOCK;
-      at(p.x, p.y, 1, () => {
+      at(p.x, p.y, Ring.pitch / 68, () => {
         const line = locked && rich ? '#ffce34' : '#57653a';
         rect(-33, -32, 66, 66, 9, locked ? '#5c563e' : '#528353', '#394932', 2);
         rect(
@@ -349,49 +350,53 @@
       return Math.min(
         reach,
         (dx > 0 ? 170 - p.x : 170 + p.x) / Math.abs(dx),
-        (dy > 0 ? 170 - p.y : 170 + Ring.extra + p.y) / Math.abs(dy),
+        (dy > 0 ? 170 - p.y : 170 + p.y) / Math.abs(dy),
       );
     }
-    function rotor(i, p, ghost = false) {
+    function rotor(i, p, bladeTotal, ghost) {
       const n = g.slots[i],
         b = Ring.blades[n],
         col = colors[n],
         electric = n === Ring.THUNDER;
-      const crowded = g.slots.filter((v) => v > 0).length >= 4;
+      const busy = bladeTotal >= 7;
+      const fade =
+        busy && n !== Ring.THUNDER && g.slots.some((level) => level > n && level < Ring.THUNDER);
       for (let j = 0; j < b.count; j++) {
         const a = g.angles[i] + (TAU * j) / b.count;
-        const reach = edgeLength(p, a, b.radius);
-        const len = electric ? Math.min(reach, 133) : reach;
-        const width = (crowded ? 4.4 : 5.5) + n * 0.3;
+        const reach = edgeLength(p, a, Ring.bladeLength(g, i, a));
+        const len = electric ? Math.min(reach, b.radius) : reach;
+        const width = (busy ? 3.2 : 4.5) + 0.23 * n;
         c.save();
         c.rotate(a);
-        const glow = c.createLinearGradient(0, 0, 0, 26);
-        glow.addColorStop(0, col + 'b0');
+        c.globalAlpha = ghost ? 0.3 : fade ? 0.6 : busy ? 0.86 : 1;
+        const trail = busy ? 0.16 : 0.31;
+        const glow = c.createLinearGradient(0, 0, 0, len * trail);
+        glow.addColorStop(0, col + (busy ? '65' : 'b0'));
         glow.addColorStop(1, col + '00');
-        c.globalAlpha = ghost ? 0.45 : crowded ? 0.74 : 0.96;
-        poly([22, 1, len, 0, len - 5, 26, 28, 5], glow);
+        poly([23, 1, len, 0, len - 5, len * trail, 28, 4], glow);
         c.beginPath();
-        c.arc(0, 0, len - 2, 0, 0.32);
-        finish(null, col, 3);
+        c.arc(0, 0, len - 2, 0, trail);
+        finish(null, col, busy ? 1.6 : 2.7);
         c.beginPath();
-        c.arc(0, 0, len - 2, 0, 0.19);
-        finish(null, '#fff', 1.4);
+        c.arc(0, 0, len - 2, 0, trail * 0.53);
+        finish(null, '#fff', 1);
+        const tip = len - Math.min(17, len * 0.18);
         poly(
-          [13, 0, 26, -width, len - 18, -width * 0.82, len, 0, len - 18, width * 0.82, 26, width],
+          [14, 0, 24, -width, tip, -width * 0.8, len, 0, tip, width * 0.8, 24, width],
           col,
-          '#273051',
-          1.8,
+          '#28314e',
+          busy ? 1.25 : 1.65,
         );
-        poly([26, -width + 1, len - 18, -width * 0.82 + 1, len - 3, 0, 26, 0], '#f7ffff');
-        poly([28, 1, len - 16, 1, 29, width - 1], '#36396a52');
-        poly([18, -3, 21, -10, 26, -12, 24, 0, 26, 12, 21, 10, 18, 3], '#ffcb3a', '#633c23', 1.6);
+        poly([24, -width + 0.7, tip, -width * 0.8 + 0.7, len - 2, 0, 24, 0], '#f7ffff');
+        poly([26, 1, tip, 1, 26, width - 0.5], '#36396a52');
+        poly([16, -4, 20, -8, 24, -9, 22, 0, 24, 9, 20, 8, 16, 4], '#ffcb3a', '#613720', 1.35);
         if (electric) {
-          const pts = [len - 16, 0];
-          for (let x = len - 8; x < reach; x += 9) pts.push(x, 6 * Math.sin(x * 4 + Math.floor(40 * t)));
+          const pts = [len - 10, 0];
+          for (let x = len; x < reach; x += 13) pts.push(x, 4 * Math.sin(x * 4 + Math.floor(24 * t)));
           pts.push(reach, 0);
-          poly(pts, null, '#5732e6', 6);
-          poly(pts, null, '#70efff', 4);
-          poly(pts, null, '#fff', 1.8);
+          c.globalAlpha *= busy ? 0.46 : 0.68;
+          poly(pts, null, '#4444d9', 3);
+          poly(pts, null, '#b6ffff', 1.6);
         }
         c.restore();
       }
@@ -406,8 +411,16 @@
       if (n === Ring.THUNDER)
         poly([12, -25, 23, -25, 17, -18, 23, -18, 9, -4, 13, -15, 7, -15], '#fffa72', '#6437bd', 1.7);
     }
-    function hero() {
-      at(0, -132 - hurt * 15, 1, () => {
+    function hero(danger) {
+      at(Ring.bed.x, Ring.bed.y - hurt * 11, 1, () => {
+        if (danger > 0) {
+          const beat = (Math.sin(t * 13) + 1) / 2;
+          at(0, 3, 1, () => {
+            c.scale(1, 0.62);
+            dot(0, 0, 48 + 3 * beat, '#ed34235a', '#fff1bf', 4);
+            dot(0, 0, 48 + 3 * beat, null, '#e83b22', 2.4);
+          });
+        }
         c.rotate(hurt * Math.sin(t * 45) * 0.5);
         at(0, 15, 1, () => {
           c.scale(1, 0.22);
@@ -415,9 +428,15 @@
         });
         if (hurt > 0) dot(0, 0, 32, '#ff624797');
         c.scale(1, 1 + 0.035 * Math.sin(t * 2.6));
-        sprite(0, 0, 0, 83);
+        sprite(0, 0, 0, 76);
         if (hurt > 0) text('−1', 30, -17, 18, '#ff725b', dark, 3);
-        else
+        else if (danger > 0) {
+          at(44, -11, 1 + 0.08 * Math.sin(t * 13), () => {
+            dot(0, 0, 10, '#e83b22', '#fff4c6', 2);
+            rect(-1.7, -6, 3.4, 8, 1.6, '#fff');
+            dot(0, 5, 1.8, '#fff');
+          });
+        } else
           for (let i = 0; i < 2; i++) {
             const q = (t * 0.58 + i * 0.5) % 1;
             c.globalAlpha = Math.sin(q * Math.PI);
@@ -465,8 +484,10 @@
         c.save();
         c.globalAlpha = 1 - u / 0.17;
         if (n === Ring.THUNDER) {
-          for (let j = 1; j < 12; j++) {
-            const z = 10 * Math.sin(j * 48 + Math.floor(t * 50));
+          pts[0] += dx * 0.66;
+          pts[1] += dy * 0.66;
+          for (let j = 9; j < 12; j++) {
+            const z = 5 * Math.sin(j * 48 + Math.floor(t * 50));
             pts.push(a.x + (dx * j) / 12 + z, a.y + (dy * j) / 12 - z);
           }
           pts.push(e.x, e.y);
@@ -489,7 +510,7 @@
       if (e.type === 'bite') {
         if (u > 0.32) return;
         const q = u / 0.32;
-        at(0, -204 + 54 * Math.sin(q * Math.PI), 1, () => {
+        at(e.x + 15 * Math.sin(q * Math.PI), e.y - 9 * Math.sin(q * Math.PI), 1, () => {
           c.globalAlpha = Math.min(1, 3 * (1 - q));
           sprite(e.elite ? 3 : 1, 0, 0, e.elite ? 49 : 36);
         });
@@ -633,10 +654,12 @@
       const drag = mode.drag?.();
       if (!g.end || hurt > 0 || events.some((e) => e.type === 'kill' && e.age < 0.35)) {
         at(cx + shake * 15 * Math.sin(t * 124), cy + shake * 11 * Math.cos(t * 92), s, () => {
-          road();
+          const danger = g.enemies.some((e) => e.hp > 0 && e.d > Ring.length - Ring.warning);
+          const bladeTotal = g.slots.reduce((sum, n) => sum + (n > 0 ? Ring.blades[n].count : 0), 0);
+          road(danger);
           Ring.cells.forEach(tile);
           Ring.cells.forEach((p, i) => {
-            if (g.slots[i] > 0) at(p.x, p.y, 1, () => rotor(i, p, drag?.i === i));
+            if (g.slots[i] > 0) at(p.x, p.y, 1, () => rotor(i, p, bladeTotal, drag?.i === i));
           });
           Ring.cells.forEach((p, i) => {
             const n = g.slots[i];
@@ -645,7 +668,7 @@
               if (n === Ring.CHEST) chest(i);
             });
           });
-          hero();
+          hero(danger);
           for (const e of g.enemies) if (e.hp > 0) enemy(e);
           events.forEach(fx);
           Ring.cells.forEach((p, i) => {
@@ -655,9 +678,9 @@
           if (drag && g.slots[drag.i] > 0) {
             const n = g.slots[drag.i],
               p = Ring.cells[drag.target] || drag;
-            dot(p.x, p.y, Ring.blades[n].radius, '#3effda25', '#fffec7', 2);
+            dot(p.x, p.y, Ring.range(n, drag.target), '#3effda25', '#fffec7', 2);
             if (drag.target >= 0 && g.slots[drag.target] >= 0)
-              rect(p.x - 32, p.y - 32, 64, 64, 8, null, '#fffdd5', 4);
+              rect(p.x - 37, p.y - 37, 74, 74, 8, null, '#fffdd5', 4);
             at(drag.x, drag.y, 1.15, () => hub(n));
           }
         });

@@ -2,7 +2,7 @@
   const ready = dy.deferFeedReady();
   const canvas = document.getElementById('game');
   const view = Ring.view(canvas);
-  const key = 'ring-sleeper-v2';
+  const key = 'ring-sleeper-v3';
   let visible = false,
     scene,
     wanted,
@@ -18,7 +18,10 @@
   function restore() {
     try {
       const g = JSON.parse(localStorage.getItem(key));
-      if (Ring.resumable(g)) return g;
+      if (Ring.resumable(g)) {
+        for (const enemy of g.enemies) Object.assign(enemy, Ring.point(enemy.d));
+        return g;
+      }
     } catch (e) {
       console.warn('本地进度不可读，开始新局', e);
     }

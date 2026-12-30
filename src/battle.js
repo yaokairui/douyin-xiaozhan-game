@@ -1,41 +1,46 @@
 // World coordinates, independent of CSS pixels and device pixel ratio.
 (() => {
   const TAU = 2 * Math.PI,
-    side = 144,
-    corner = 46,
+    side = 146,
+    corner = 42,
     wing = side - corner,
-    extra = 60;
+    pitch = 78;
   const turn = (corner * Math.PI) / 2,
-    half = 4 * wing + 2 * turn + extra,
-    length = half * 2;
+    quarter = 2 * wing + turn;
+  const startX = 50,
+    exitX = -54,
+    bed = { x: 0, y: -186 };
+  const ringEnd = 4 * quarter - startX + exitX;
+  const run = Math.hypot(28, 30),
+    length = ringEnd + run,
+    warning = 190;
   const cells = Array.from({ length: 9 }, (_, i) => ({
-    x: ((i % 3) - 1) * 68,
-    y: (Math.floor(i / 3) - 1) * 68,
+    x: ((i % 3) - 1) * pitch,
+    y: (Math.floor(i / 3) - 1) * pitch,
   }));
 
-  // The extended north wall encloses the bed. Each half is a rotated copy.
+  // Leave the loop at the top left and follow the last diagonal to the pillow.
   function point(d) {
-    const flip = d >= half;
-    let u = d % half,
-      x,
-      y;
-    if (u < wing) {
-      x = u;
-      y = -side - extra;
-    } else if ((u -= wing) < turn) {
-      x = wing + corner * Math.sin(u / corner);
-      y = -wing - extra - corner * Math.cos(u / corner);
-    } else if ((u -= turn) < 2 * wing + extra) {
-      x = side;
-      y = -wing - extra + u;
-    } else if ((u -= 2 * wing + extra) < turn) {
-      x = wing + corner * Math.cos(u / corner);
-      y = wing + corner * Math.sin(u / corner);
-    } else {
-      x = wing - (u - turn);
-      y = side;
+    if (d >= ringEnd) {
+      const k = Math.min(1, (d - ringEnd) / run);
+      return { x: exitX + 28 * k, y: -side - 30 * k };
     }
-    return flip ? { x: -x, y: -extra - y } : { x, y };
+    const v = d + startX + wing,
+      q = Math.floor(v / quarter) % 4,
+      u = v % quarter;
+    const a = (u - 2 * wing) / corner;
+    const x = u < 2 * wing ? u - wing : wing + corner * Math.sin(a);
+    const y = u < 2 * wing ? -side : -wing - corner * Math.cos(a);
+    switch (q) {
+      case 0:
+        return { x, y };
+      case 1:
+        return { x: -y, y: x };
+      case 2:
+        return { x: -x, y: -y };
+      default:
+        return { x: y, y: -x };
+    }
   }
 
   // HP, distance/s, ordinary count, spawn interval, coins per ordinary kill.
@@ -44,25 +49,25 @@
     [3, 78, 5, 1.45, 5],
     [4, 84, 6, 1.35, 6],
     [28, 90, 7, 1.22, 7],
-    [46, 96, 8, 1.14, 8],
-    [85, 102, 9, 1.06, 9],
-    [240, 110, 10, 0.94, 10],
-    [430, 118, 11, 0.87, 11],
-    [600, 126, 12, 0.8, 12],
-    [240, 128, 10, 0.86, 14],
+    [42, 96, 8, 1.14, 8],
+    [70, 102, 9, 1.06, 9],
+    [165, 110, 10, 0.94, 10],
+    [285, 118, 11, 0.87, 11],
+    [405, 126, 12, 0.8, 12],
+    [165, 128, 10, 0.86, 14],
   ];
   const prices = [50, 100, 200, 400];
-  // Damage per edge, reach, number of edges and revolutions per second.
+  // Damage, physical length, blade count, turns per second, central thrust limit.
   const blades = [
     null,
-    [1, 143, 1, 0.78],
-    [2, 154, 2, 0.85],
-    [4, 165, 3, 0.92],
-    [8, 176, 4, 0.99],
-    [16, 187, 5, 1.06],
-    [32, 198, 6, 1.13],
-    [6, 360, 3, 1.08],
-  ].map((b) => b && { damage: b[0], radius: b[1], count: b[2], rate: b[3] });
+    [1, 62, 1, 0.78, 142],
+    [2, 77, 2, 0.85, 145],
+    [4, 94, 3, 0.92, 151],
+    [8, 112, 4, 0.99, 158],
+    [16, 132, 5, 1.06, 167],
+    [32, 154, 6, 1.13, 178],
+    [6, 88, 3, 1.08, 360],
+  ].map((b) => b && { damage: b[0], radius: b[1], count: b[2], rate: b[3], limit: b[4] });
   const LOCK = -1,
     CHEST = -2,
     THUNDER = 7;
@@ -110,7 +115,9 @@
       g.sent >= 0 &&
       g.sent <= waves[g.wave - 1][2] + Number(g.wave === 10) &&
       Array.isArray(g.enemies) &&
-      g.enemies.every((e) => e && [e.d, e.hp, e.max, e.id].every(Number.isFinite))
+      g.enemies.every(
+        (e) => e && e.d >= 0 && e.d < length && [e.d, e.hp, e.max, e.id].every(Number.isFinite),
+      )
     );
   }
   function open(g, i, emit) {
@@ -154,16 +161,39 @@
   // Swept segment vs. a circular target. Fold rotational symmetry into one sector.
   // The closest point can lie on the ray or at its tip. Contact is latched
   // until the edge has cleared the target, independent of the display frame rate.
-  function swept(b, angle, step, origin, p, r) {
+  function swept(b, angle, step, origin, p, r, reach) {
     const dx = p.x - origin.x,
       dy = p.y - origin.y;
     const d = Math.hypot(dx, dy);
-    if (d > b.radius + r) return false;
+    if (d > reach + r) return false;
     const pitch = TAU / b.count;
     const delta = Math.atan2(dy, dx) - angle - step / 2;
     const offset = Math.max(0, Math.abs(delta - pitch * Math.round(delta / pitch)) - step / 2);
-    const along = Math.min(b.radius, Math.max(0, d * Math.cos(offset)));
+    const along = Math.min(reach, Math.max(0, d * Math.cos(offset)));
     return (d * Math.sin(offset)) ** 2 + (d * Math.cos(offset) - along) ** 2 <= r * r;
+  }
+  function range(level, i) {
+    const b = blades[level];
+    return i === 4 || level === THUNDER ? b.limit : b.radius;
+  }
+  // Centre blades retract between passes. Render and collision use the same
+  // per-blade extension. At 60 Hz the full-reach sector spans a whole step.
+  function bladeLength(g, i, angle) {
+    const n = g.slots[i],
+      b = blades[n];
+    if (n === THUNDER) return b.limit;
+    if (i !== 4) return b.radius;
+    let reach = b.radius;
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    for (const e of g.enemies) {
+      const d = Math.hypot(e.x, e.y);
+      if (d > b.limit + (e.elite ? 22 : 15)) continue;
+      const cosine = (e.x * dx + e.y * dy) / d;
+      const k = Math.min(1, Math.max(0, (cosine - 0.84) / (0.96 - 0.84)));
+      reach = Math.max(reach, b.radius + (b.limit - b.radius) * k * k * (3 - 2 * k));
+    }
+    return reach;
   }
   function spawnBox(g, emit) {
     if (g.boxes.filter(Boolean).length >= 2) return;
@@ -174,7 +204,10 @@
       g.slots.forEach((level, j) => {
         if (level <= 0) return;
         const b = blades[level];
-        if (Math.hypot(cells[i].x - cells[j].x, cells[i].y - cells[j].y) <= b.radius + 21)
+        if (
+          Math.hypot(cells[i].x - cells[j].x, cells[i].y - cells[j].y) <=
+          (level === THUNDER ? b.limit : b.radius) + 21
+        )
           power += b.damage * b.count;
       });
       if (power) options.push({ i, max: Math.max(3, Math.ceil(power * 1.5)) });
@@ -191,7 +224,11 @@
     g.angles[i] = (g.angles[i] + TAU - step) % TAU;
     const current = [];
     function strike(p, target, id, r) {
-      if (!swept(b, g.angles[i], step, origin, p, r)) return;
+      const angle = g.angles[i],
+        spacing = TAU / b.count;
+      const j = Math.round((Math.atan2(p.y - origin.y, p.x - origin.x) - angle - step / 2) / spacing);
+      const reach = bladeLength(g, i, angle + j * spacing);
+      if (!swept(b, angle, step, origin, p, r, reach)) return;
       current.push(id);
       if (g.contacts[i].includes(id)) return;
       target.hp -= b.damage;
@@ -233,7 +270,7 @@
       if (e.d >= length) {
         e.hp = 0;
         g.hp--;
-        emit('bite', point(0), { elite: e.elite });
+        emit('bite', point(length), { elite: e.elite });
         if (!g.hp) {
           g.end = 'lost';
           return;
@@ -266,7 +303,11 @@
     THUNDER,
     start,
     resumable,
-    extra,
+    bed,
+    warning,
+    pitch,
+    bladeLength,
+    range,
     unlock,
     drop,
     tick,
