@@ -1,30 +1,41 @@
 // World coordinates, independent of CSS pixels and device pixel ratio.
 (() => {
-  const SIDE = 144,
-    R = 46,
-    STRAIGHT = 2 * (SIDE - R);
-  const TURN = (Math.PI * R) / 2,
-    QUARTER = STRAIGHT + TURN;
-  const length = QUARTER * 4;
+  const TAU = 2 * Math.PI,
+    side = 144,
+    corner = 46,
+    wing = side - corner,
+    extra = 60;
+  const turn = (corner * Math.PI) / 2,
+    half = 4 * wing + 2 * turn + extra,
+    length = half * 2;
   const cells = Array.from({ length: 9 }, (_, i) => ({
     x: ((i % 3) - 1) * 68,
     y: (Math.floor(i / 3) - 1) * 68,
   }));
 
-  // Start and finish at the knight. Arc length gives constant speed through turns.
-  function point(distance) {
-    const d = (distance + STRAIGHT / 2) % length;
-    const q = Math.floor(d / QUARTER);
-    const u = d - q * QUARTER;
-    const a = (u - STRAIGHT) / R;
-    const x = u < STRAIGHT ? u - STRAIGHT / 2 : STRAIGHT / 2 + R * Math.sin(a);
-    const y = u < STRAIGHT ? -SIDE : -STRAIGHT / 2 - R * Math.cos(a);
-    return [
-      { x, y },
-      { x: -y, y: x },
-      { x: -x, y: -y },
-      { x: y, y: -x },
-    ][q];
+  // The extended north wall encloses the bed. Each half is a rotated copy.
+  function point(d) {
+    const flip = d >= half;
+    let u = d % half,
+      x,
+      y;
+    if (u < wing) {
+      x = u;
+      y = -side - extra;
+    } else if ((u -= wing) < turn) {
+      x = wing + corner * Math.sin(u / corner);
+      y = -wing - extra - corner * Math.cos(u / corner);
+    } else if ((u -= turn) < 2 * wing + extra) {
+      x = side;
+      y = -wing - extra + u;
+    } else if ((u -= 2 * wing + extra) < turn) {
+      x = wing + corner * Math.cos(u / corner);
+      y = wing + corner * Math.sin(u / corner);
+    } else {
+      x = wing - (u - turn);
+      y = side;
+    }
+    return flip ? { x: -x, y: -extra - y } : { x, y };
   }
 
   // HP, distance/s, ordinary count, spawn interval, coins per ordinary kill.
@@ -32,32 +43,35 @@
     [2, 72, 4, 1.55, 5],
     [3, 78, 5, 1.45, 5],
     [4, 84, 6, 1.35, 6],
-    [22, 90, 7, 1.22, 7],
-    [22, 96, 8, 1.14, 8],
-    [24, 102, 9, 1.06, 9],
-    [44, 110, 10, 0.94, 10],
-    [56, 118, 11, 0.87, 11],
-    [68, 126, 12, 0.8, 12],
-    [66, 128, 10, 0.86, 14],
+    [28, 90, 7, 1.22, 7],
+    [46, 96, 8, 1.14, 8],
+    [85, 102, 9, 1.06, 9],
+    [240, 110, 10, 0.94, 10],
+    [430, 118, 11, 0.87, 11],
+    [600, 126, 12, 0.8, 12],
+    [240, 128, 10, 0.86, 14],
   ];
   const prices = [50, 100, 200, 400];
+  // Damage per edge, reach, number of edges and revolutions per second.
   const blades = [
     null,
-    [1, 149, 0.65],
-    [2, 152, 0.45],
-    [4, 155, 0.39],
-    [8, 158, 0.33],
-    [16, 161, 0.28],
-    [32, 164, 0.23],
-    [6, 360, 0.46],
-  ].map((b) => b && { damage: b[0], radius: b[1], period: b[2] });
+    [1, 143, 1, 0.78],
+    [2, 154, 2, 0.85],
+    [4, 165, 3, 0.92],
+    [8, 176, 4, 0.99],
+    [16, 187, 5, 1.06],
+    [32, 198, 6, 1.13],
+    [6, 360, 3, 1.08],
+  ].map((b) => b && { damage: b[0], radius: b[1], count: b[2], rate: b[3] });
   const LOCK = -1,
     CHEST = -2,
     THUNDER = 7;
   function start() {
     return {
       slots: [LOCK, 0, LOCK, 0, 1, 0, LOCK, 0, LOCK],
-      cooldown: Array(9).fill(0),
+      angles: cells.map((_, i) => (i * 2.4) % TAU),
+      contacts: cells.map(() => []),
+      boxes: Array(9).fill(null),
       hp: 3,
       gold: 0,
       bought: 0,
@@ -82,9 +96,12 @@
     return (
       validSlots &&
       g.bought === 4 - g.slots.filter((n) => n === LOCK).length &&
-      Array.isArray(g.cooldown) &&
-      g.cooldown.length === 9 &&
-      g.cooldown.every(Number.isFinite) &&
+      [g.angles, g.contacts, g.boxes].every((v) => Array.isArray(v) && v.length === 9) &&
+      g.angles.every(Number.isFinite) &&
+      g.contacts.every(Array.isArray) &&
+      g.boxes.every((b, i) =>
+        g.slots[i] === CHEST ? b && b.hp > 0 && b.hp <= b.max && Number.isFinite(b.max) : b === null,
+      ) &&
       [g.elapsed, g.hp, g.gold, g.sent, g.serial, g.nextBox, g.nextSpawn, g.highest].every(
         Number.isFinite,
       ) &&
@@ -101,6 +118,7 @@
     const r = Math.random();
     const level = r < 0.8 ? 1 : r < 0.95 ? 2 : THUNDER;
     if (level === THUNDER) g.thunder = true;
+    g.boxes[i] = null;
     g.slots[i] = level;
     emit('open', cells[i], { level });
   }
@@ -120,14 +138,76 @@
     if (a === b && a < 6) {
       g.slots[j] = a + 1;
       g.slots[i] = 0;
-      g.cooldown[i] = g.cooldown[j] = 0;
+      g.contacts[i] = [];
+      g.contacts[j] = [];
       g.highest = Math.max(g.highest, a + 1);
       emit('merge', cells[j], { level: a + 1 });
     } else {
       [g.slots[i], g.slots[j]] = [b, a];
-      [g.cooldown[i], g.cooldown[j]] = [g.cooldown[j], g.cooldown[i]];
+      [g.angles[i], g.angles[j]] = [g.angles[j], g.angles[i]];
+      g.contacts[i] = [];
+      g.contacts[j] = [];
       emit('move', cells[j]);
     }
+  }
+
+  // Swept segment vs. a circular target. Fold rotational symmetry into one sector.
+  // The closest point can lie on the ray or at its tip. Contact is latched
+  // until the edge has cleared the target, independent of the display frame rate.
+  function swept(b, angle, step, origin, p, r) {
+    const dx = p.x - origin.x,
+      dy = p.y - origin.y;
+    const d = Math.hypot(dx, dy);
+    if (d > b.radius + r) return false;
+    const pitch = TAU / b.count;
+    const delta = Math.atan2(dy, dx) - angle - step / 2;
+    const offset = Math.max(0, Math.abs(delta - pitch * Math.round(delta / pitch)) - step / 2);
+    const along = Math.min(b.radius, Math.max(0, d * Math.cos(offset)));
+    return (d * Math.sin(offset)) ** 2 + (d * Math.cos(offset) - along) ** 2 <= r * r;
+  }
+  function spawnBox(g, emit) {
+    if (g.boxes.filter(Boolean).length >= 2) return;
+    const options = [];
+    g.slots.forEach((n, i) => {
+      if (n !== 0) return;
+      let power = 0;
+      g.slots.forEach((level, j) => {
+        if (level <= 0) return;
+        const b = blades[level];
+        if (Math.hypot(cells[i].x - cells[j].x, cells[i].y - cells[j].y) <= b.radius + 21)
+          power += b.damage * b.count;
+      });
+      if (power) options.push({ i, max: Math.max(3, Math.ceil(power * 1.5)) });
+    });
+    if (!options.length) return;
+    const { i, max } = options[Math.floor(Math.random() * options.length)];
+    g.boxes[i] = { max, hp: max };
+    g.slots[i] = CHEST;
+    emit('appear', cells[i]);
+  }
+  function spin(g, i, b, dt, gold, emit) {
+    const origin = cells[i],
+      step = TAU * b.rate * dt;
+    g.angles[i] = (g.angles[i] + TAU - step) % TAU;
+    const current = [];
+    function strike(p, target, id, r) {
+      if (!swept(b, g.angles[i], step, origin, p, r)) return;
+      current.push(id);
+      if (g.contacts[i].includes(id)) return;
+      target.hp -= b.damage;
+      emit('hit', p, { from: origin, level: g.slots[i], id });
+      if (target.hp > 0) return;
+      if (id < 0) open(g, -id - 1, emit);
+      else {
+        g.gold += gold * (target.elite ? 10 : 1);
+        emit('kill', p, { elite: target.elite });
+      }
+    }
+    for (const e of g.enemies) if (e.hp > 0) strike(e, e, e.id, e.elite ? 22 : 15);
+    g.boxes.forEach((box, j) => {
+      if (box) strike(cells[j], box, -1 - j, 21);
+    });
+    g.contacts[i] = current;
   }
   function tick(g, dt, emit) {
     if (g.end) return;
@@ -136,16 +216,7 @@
     g.elapsed += dt;
     g.nextBox -= dt;
     if (g.nextBox <= 0) {
-      const empty = [],
-        boxes = g.slots.filter((n) => n === CHEST).length;
-      g.slots.forEach((v, i) => {
-        if (!v) empty.push(i);
-      });
-      if (boxes < 2 && empty.length) {
-        const i = empty[Math.floor(Math.random() * empty.length)];
-        g.slots[i] = CHEST;
-        emit('appear', cells[i]);
-      }
+      spawnBox(g, emit);
       g.nextBox = 4 + Math.random() * 3;
     }
     g.nextSpawn -= dt;
@@ -157,33 +228,21 @@
       g.nextSpawn += interval;
     }
     for (const e of g.enemies) {
-      e.d += (e.elite ? 60 : speed) * dt;
+      e.d += (e.elite ? 46 : speed) * dt;
       Object.assign(e, point(e.d));
       if (e.d >= length) {
         e.hp = 0;
         g.hp--;
-        emit('bite', point(0));
+        emit('bite', point(0), { elite: e.elite });
         if (!g.hp) {
           g.end = 'lost';
           return;
         }
       }
     }
-    g.slots.forEach((level, i) => {
-      if (level <= 0) return;
-      g.cooldown[i] -= dt;
-      if (g.cooldown[i] > 0) return;
-      const b = blades[level],
-        p = cells[i];
-      const e = g.enemies.find((m) => m.hp > 0 && (m.x - p.x) ** 2 + (m.y - p.y) ** 2 <= b.radius ** 2);
-      if (!e) return;
-      g.cooldown[i] = b.period;
-      e.hp -= b.damage;
-      emit('hit', e, { from: p, level, id: e.id });
-      if (e.hp <= 0) {
-        g.gold += gold * (e.elite ? 10 : 1);
-        emit('kill', e, { elite: e.elite });
-      }
+    // A dropped sword starts moving on the next tick regardless of its slot index.
+    g.slots.slice().forEach((level, i) => {
+      if (level > 0) spin(g, i, blades[level], dt, gold, emit);
     });
     g.enemies = g.enemies.filter((e) => e.hp > 0);
     if (g.sent === total && !g.enemies.length) {
@@ -207,7 +266,7 @@
     THUNDER,
     start,
     resumable,
-    open,
+    extra,
     unlock,
     drop,
     tick,

@@ -26,7 +26,6 @@
           if (!moved && app.action(press) && app.action(p)) app.restart();
         } else if (drag) Ring.drop(g, press.i, target, app.emit);
         else if (!moved && target === press.i && target >= 0 && press.value === g.slots[target]) {
-          if (press.value === Ring.CHEST) Ring.open(g, target, app.emit);
           if (press.value === Ring.LOCK) Ring.unlock(g, target, app.emit);
         }
         cancel();

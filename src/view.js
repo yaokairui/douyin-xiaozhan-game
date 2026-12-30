@@ -35,7 +35,7 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   Ring.view = (canvas) => {
     const c = canvas.getContext('2d');
-    let w, h, dpr, cx, cy, s, ui, hud, actionY, actionW, actionH, area, avoid, boxSize;
+    let w, h, dpr, cx, cy, s, ui, hud, actionY, actionW, actionH, area, avoid;
     let t = 0,
       events = [],
       shake = 0,
@@ -78,9 +78,8 @@
       hud = top + 21 * ui;
       const a = hud + 26 * ui,
         b = actionY - actionH / 2;
-      s = Math.max(0.1, Math.min(w / 358, (b - a) / 382, span(a, b) / 106));
-      cy = (a + b) / 2 + 18 * s;
-      boxSize = Math.max(88, (88 * w) / 720);
+      s = Math.max(0.1, Math.min(w / 358, (b - a) / 418, span(a, b) / 106));
+      cy = (a + b) / 2 + (Ring.extra / 2) * s;
       ui = Math.max(0.1, Math.min(ui, span(top, a) / 129));
     }
     const safe = (p) => inside(p, area) && !avoid.some((r) => inside(p, r));
@@ -90,29 +89,6 @@
     function cellAt(p) {
       const q = world(p);
       return Ring.cells.findIndex((b) => Math.abs(b.x - q.x) < 34 && Math.abs(b.y - q.y) < 34);
-    }
-    function boxAt(p, game) {
-      let best = Infinity,
-        idx = -1;
-      Ring.cells.forEach((q, i) => {
-        if (game.slots[i] !== Ring.CHEST) return;
-        const x = cx + s * q.x,
-          y = cy + s * q.y,
-          r = boxSize / 2;
-        let l = area.left,
-          rt = area.right;
-        for (const a of avoid) {
-          if (y + r < a.top || y - r > a.bottom) continue;
-          if (a.left > cx) rt = Math.min(rt, a.left);
-          if (a.right < cx) l = Math.max(l, a.right);
-        }
-        const d = Math.hypot(x - p.x, y - p.y);
-        if (Math.abs(clamp(x, l + r, rt - r) - p.x) <= r && Math.abs(y - p.y) <= r && d < best) {
-          best = d;
-          idx = i;
-        }
-      });
-      return idx;
     }
     function at(x, y, k, fn) {
       c.save();
@@ -191,7 +167,7 @@
     }
     function sprite(i, x, y, width) {
       const [u, v, a, b] = [
-        [19, 13, 300, 302],
+        [11, 75, 315, 208],
         [371, 78, 213, 200],
         [39, 391, 250, 204],
         [337, 337, 272, 290],
@@ -235,40 +211,77 @@
       c.globalAlpha = 1;
     }
     function road() {
-      rect(-171, -166, 342, 342, 73, '#598332');
-      rect(-170, -170, 340, 340, 72, '#edb867', '#91632e', 2);
-      rect(-166, -166, 332, 332, 68, gradient(-166, 332, '#ffda88', '#f5bb6d', '#ffce81'), '#ffea98', 3);
-      for (let i = 0; i < 123; i++) {
-        const p = Ring.point(i * 8.7),
-          k = 1 + 0.125 * Math.sin(71 * i);
-        dot(p.x * k, p.y * k, 0.6 + (i % 4) * 0.35, i % 2 ? '#e9a558' : '#ffe69a');
+      const extra = Ring.extra;
+      rect(-171, -166 - extra, 342, 342 + extra, 73, '#598332');
+      rect(-170, -170 - extra, 340, 340 + extra, 72, '#edb867', '#91632e', 2);
+      rect(
+        -166,
+        -166 - extra,
+        332,
+        332 + extra,
+        68,
+        gradient(-166 - extra, 332 + extra, '#ffda88', '#f5bb6d', '#ffce81'),
+        '#ffea98',
+        3,
+      );
+      for (let i = 0; i < 131; i++) {
+        const p = Ring.point((i * Ring.length) / 131),
+          k = 1 + 0.11 * Math.sin(71 * i);
+        dot(
+          p.x * k,
+          (p.y + extra / 2) * k - extra / 2,
+          0.6 + (i % 4) * 0.35,
+          i % 2 ? '#e9a558' : '#ffe69a',
+        );
       }
-      for (let i = 0; i < 60; i++) {
-        const a = Ring.point((i * Ring.length) / 60),
-          b = Ring.point(((i + 0.52) * Ring.length) / 60);
+      for (let i = 0; i < 66; i++) {
+        const a = Ring.point((i * Ring.length) / 66),
+          b = Ring.point(((i + 0.52) * Ring.length) / 66);
         poly([a.x, a.y, b.x, b.y], null, '#fff6c3', 3.2);
       }
-      for (let i = 0; i < 4; i++) {
-        c.rotate(Math.PI / 2);
-        poly([64, -149, 70, -144, 64, -139], null, '#fffadd', 3.4);
+      for (const [x, y, angle] of [
+        [65, -204, 0],
+        [144, 30, Math.PI / 2],
+        [-65, 144, Math.PI],
+        [-144, -90, -Math.PI / 2],
+      ])
+        at(x, y, 1, () => {
+          c.rotate(angle);
+          poly([-4, -5, 2, 0, -4, 5], null, '#fffadd', 3.4);
+        });
+      rect(-121, -116 - extra, 242, 242 + extra, 20, '#744e32', '#75522b');
+      rect(-120, -120 - extra, 240, 240 + extra, 17, '#79724d', '#5d5539', 2.4);
+      rect(-106, -166, 212, 67, 9, gradient(-166, 65, '#547944', '#9ccd5c'));
+      for (const dir of [-1, 1]) {
+        at(72 * dir, -132, 1, () => {
+          for (let j = 0; j < 4; j++)
+            dot(13 * Math.cos(j * 1.4), 10 * Math.sin(j * 1.4), 7, j % 2 ? '#609531' : '#78ac37');
+          for (let j = 0; j < 5; j++)
+            dot(4 * Math.cos((j * TAU) / 5), 4 * Math.sin((j * TAU) / 5), 3, '#fffde6');
+          dot(0, 0, 3, '#ffba23');
+        });
       }
-      rect(-121, -116, 242, 242, 20, '#744e32', '#75522b');
-      rect(-120, -120, 240, 240, 17, '#79724d', '#5d5539', 2.4);
-      for (let j = 0; j < 4; j++) {
-        for (let i = 0; i < 7; i++) {
-          const x = -104 + i * 30;
-          rect(x, -119, 29, 16, 4, '#9e8b70', '#655442', 1.5);
-          rect(x + 1, -119, 27, 12, 3, i % 2 ? '#d7cbb0' : '#e6dabd');
-          rect(x + 3, -119, 22, 2, 1, '#fff6d7');
-          if (i % 3 === 0) poly([x + 8, -118, x + 10, -115, x + 9, -111], null, '#b5a688', 1.2);
+      at(0, -extra / 2, 1, () => {
+        for (let j = 0; j < 4; j++) {
+          const y = j % 2 ? -119 : -119 - extra / 2;
+          const x0 = j % 2 ? -104 - extra / 2 : -104;
+          for (let i = 0; i < (j % 2 ? 9 : 7); i++) {
+            const x = x0 + i * 30;
+            rect(x, y, 29, 16, 4, '#9e8b70', '#655442', 1.5);
+            rect(x + 1, y, 27, 12, 3, i % 2 ? '#d7cbb0' : '#e6dabd');
+            rect(x + 3, y, 22, 2, 1, '#fff6d7');
+            if (i % 3 === 0) poly([x + 8, y + 1, x + 10, y + 4, x + 9, y + 8], null, '#b5a688', 1.2);
+          }
+          at(x0 - 17, y - 2, 1, () => {
+            rect(0, 0, 22, 22, 5, '#a38f6b', '#625037');
+            rect(1, -1, 20, 18, 4, '#e8dbb5', '#726447', 1.5);
+            rect(4, 2, 14, 12, 3, '#cabb98', '#fff5cc', 1.5);
+            for (let k = 0; k < 7; k++)
+              dot(3 + Math.sin(k) * 6, 11 + Math.cos(k) * 7, 4, k % 2 ? '#649d32' : '#91bd35');
+          });
+          c.rotate(Math.PI / 2);
         }
-        rect(-121, -121, 22, 22, 5, '#a38f6b', '#625037');
-        rect(-120, -122, 20, 18, 4, '#e8dbb5', '#726447', 1.5);
-        rect(-117, -119, 14, 12, 3, '#cabb98', '#fff5cc', 1.5);
-        for (let j = 0; j < 7; j++)
-          dot(-118 + Math.sin(j) * 6, -110 + Math.cos(j) * 7, 4, j % 2 ? '#649d32' : '#91bd35');
-        c.rotate(Math.PI / 2);
-      }
+      });
     }
     function lock(i, cost, rich) {
       const warn = events.find(
@@ -307,98 +320,109 @@
           2,
         );
         rect(-29, -30, 58, 56, 6, null, locked ? '#ae9e75' : '#dcf6ae', 1.4);
-        if (locked) lock(i, Ring.prices[g.bought], rich);
-        else if (!n) {
+        if (!n) {
           poly([-6, 0, 6, 0], null, '#81b764', 3);
           poly([0, -6, 0, 6], null, '#81b764', 3);
           poly([17, 20, 14, 14, 19, 18, 22, 12, 22, 20], '#88c46d');
         }
       });
     }
-    function chest() {
-      const bob = 2 * Math.sin(t * 5);
-      dot(0, 0, 28, '#ffea7199');
-      for (let i = 0; i < 10; i++) {
-        const a = (i * TAU) / 10 + t * 0.6;
-        poly(
-          [
-            Math.cos(a) * 15,
-            Math.sin(a) * 15,
-            Math.cos(a + 0.13) * 34,
-            Math.sin(a + 0.13) * 34,
-            Math.cos(a + 0.31) * 15,
-            Math.sin(a + 0.31) * 15,
-          ],
-          '#fffaadbe',
-        );
-      }
-      at(0, bob, 1, () => {
-        c.rotate(Math.sin(7 * t) * 0.075);
-        sprite(2, 0, 0, 52);
+    function chest(i) {
+      const box = g.boxes[i];
+      const impact = events.find((e) => e.type === 'hit' && e.id === -1 - i && e.age < 0.15);
+      const bob = Math.sin(t * 5) * 1.6;
+      dot(0, 3, 27, '#ffea7188');
+      at(impact ? Math.sin(impact.age * 72) * 3 : 0, bob + 3, impact ? 0.9 : 1, () => {
+        c.rotate(impact ? -0.12 : 0.035 * Math.sin(t * 5));
+        sprite(2, 0, 0, 49);
       });
-      star(-19, -14 + bob, 6 + Math.sin(t * 6) * 2, '#fff');
-      star(22, 10, 4 - bob, '#fff');
+      star(-20, -12 + bob, 6 + Math.sin(t * 6) * 2, '#fff');
+      rect(-24, -29, 48, 10, 5, dark);
+      rect(-22, -27, (44 * box.hp) / box.max, 6, 3, impact ? '#fff' : '#ffc52d');
+      if (box.max <= 8)
+        for (let j = 1; j < box.max; j++) rect(-22 + (44 * j) / box.max, -27, 1, 6, 0, dark);
     }
-    function sword(n, tag = true) {
-      const col = colors[n],
-        k = n === 7 ? 1.22 : 0.84 + n * 0.075;
-      const a = t * (2.5 + n * 0.67);
-      c.save();
-      c.rotate(a);
-      c.scale(k, k);
-      for (let i = 0; i < 13; i++) {
-        c.globalAlpha = (13 - i) * 0.074;
+    // The playable world ends just outside the track. Keep the HUD free of blades.
+    function edgeLength(p, a, reach) {
+      const dx = Math.cos(a),
+        dy = Math.sin(a);
+      return Math.min(
+        reach,
+        (dx > 0 ? 170 - p.x : 170 + p.x) / Math.abs(dx),
+        (dy > 0 ? 170 - p.y : 170 + Ring.extra + p.y) / Math.abs(dy),
+      );
+    }
+    function rotor(i, p, ghost = false) {
+      const n = g.slots[i],
+        b = Ring.blades[n],
+        col = colors[n],
+        electric = n === Ring.THUNDER;
+      const crowded = g.slots.filter((v) => v > 0).length >= 4;
+      for (let j = 0; j < b.count; j++) {
+        const a = g.angles[i] + (TAU * j) / b.count;
+        const reach = edgeLength(p, a, b.radius);
+        const len = electric ? Math.min(reach, 133) : reach;
+        const width = (crowded ? 4.4 : 5.5) + n * 0.3;
+        c.save();
+        c.rotate(a);
+        const glow = c.createLinearGradient(0, 0, 0, 26);
+        glow.addColorStop(0, col + 'b0');
+        glow.addColorStop(1, col + '00');
+        c.globalAlpha = ghost ? 0.45 : crowded ? 0.74 : 0.96;
+        poly([22, 1, len, 0, len - 5, 26, 28, 5], glow);
         c.beginPath();
-        c.arc(0, 0, 23 - i * 0.28, -1.6 - (i + 1) * 0.17, -1.54 - i * 0.17);
-        finish(null, col, 6 - i * 0.32);
+        c.arc(0, 0, len - 2, 0, 0.32);
+        finish(null, col, 3);
         c.beginPath();
-        c.arc(0, 0, 25.2 - i * 0.28, -1.6 - (i + 1) * 0.17, -1.54 - i * 0.17);
-        finish(null, '#fff', 1.6);
-      }
-      c.globalAlpha = 1;
-      rect(-2.6, 8, 5.2, 13, 2, '#a8541f', dark, 1.8);
-      dot(0, 21, 3.4, '#ffc531', bark, 1.7);
-      const b = 5 + n * 0.25;
-      poly([-b, 8, -b, -17, 0, -28, b, -17, b, 8], col, '#26253a', 2.3);
-      poly([-b + 1, 5, -b + 1, -16, 0, -25, 0, 5], '#fff');
-      poly([1, -17, b - 1, -15, b - 1, 5, 1, 5], '#3c3c8466');
-      if (n >= 3) poly([-b + 1, -9, 0, -4, b - 1, -9, 0, 3], '#fff8ad');
-      poly([-12, 4, -8, 6, 8, 6, 12, 4, 11, 11, 4, 10, 0, 13, -4, 10, -11, 11], '#ffb316', bark, 1.8);
-      poly([-10, 6, -7, 8, 7, 8, 10, 6], null, '#fff49a', 1.4);
-      dot(0, 8, 4, col, bark, 1.6);
-      c.restore();
-      if (n === 7) {
-        for (let j = 0; j < 3; j++) {
-          const z = t * 4 + (j * TAU) / 3;
-          poly(
-            [
-              26 * Math.cos(z),
-              26 * Math.sin(z),
-              32 * Math.cos(z + 0.2),
-              32 * Math.sin(z + 0.2),
-              21 * Math.cos(z + 0.33),
-              21 * Math.sin(z + 0.33),
-              29 * Math.cos(z + 0.65),
-              29 * Math.sin(z + 0.65),
-            ],
-            null,
-            '#eaffff',
-            2.5,
-          );
+        c.arc(0, 0, len - 2, 0, 0.19);
+        finish(null, '#fff', 1.4);
+        poly(
+          [13, 0, 26, -width, len - 18, -width * 0.82, len, 0, len - 18, width * 0.82, 26, width],
+          col,
+          '#273051',
+          1.8,
+        );
+        poly([26, -width + 1, len - 18, -width * 0.82 + 1, len - 3, 0, 26, 0], '#f7ffff');
+        poly([28, 1, len - 16, 1, 29, width - 1], '#36396a52');
+        poly([18, -3, 21, -10, 26, -12, 24, 0, 26, 12, 21, 10, 18, 3], '#ffcb3a', '#633c23', 1.6);
+        if (electric) {
+          const pts = [len - 16, 0];
+          for (let x = len - 8; x < reach; x += 9) pts.push(x, 6 * Math.sin(x * 4 + Math.floor(40 * t)));
+          pts.push(reach, 0);
+          poly(pts, null, '#5732e6', 6);
+          poly(pts, null, '#70efff', 4);
+          poly(pts, null, '#fff', 1.8);
         }
+        c.restore();
       }
-      if (tag) {
-        rect(6, 9, 24, 20, 7, n === 7 ? '#4641af' : '#36405b', col, 1.9);
-        text(n === 7 ? '雷' : String(n), 18, 18, 14, '#fff', null);
-      }
+    }
+    function hub(n) {
+      const col = colors[n],
+        b = Ring.blades[n];
+      dot(0, 2, 18, '#5a341d', '#4e2b1b', 2);
+      dot(0, 0, 18, gradient(-18, 36, '#ffffb8', '#fdbb18', '#b55213'), '#653013', 1.8);
+      dot(0, 0, 14, gradient(-14, 28, n === Ring.THUNDER ? '#893dee' : '#3c5271', '#18203b'), col, 2.4);
+      text(String(b.damage), 0, -1, 17, '#fff', null);
+      if (n === Ring.THUNDER)
+        poly([12, -25, 23, -25, 17, -18, 23, -18, 9, -4, 13, -15, 7, -15], '#fffa72', '#6437bd', 1.7);
     }
     function hero() {
-      const y = -166 + Math.sin(t * 4) * 1.4;
-      at(0, y - hurt * 25, 1, () => {
+      at(0, -132 - hurt * 15, 1, () => {
         c.rotate(hurt * Math.sin(t * 45) * 0.5);
-        if (hurt > 0) dot(0, 0, 35, '#ff624797');
-        sprite(0, 0, 0, 65);
-        if (hurt > 0) text('−1', 24, -25, 17, '#ff725b', dark, 3);
+        at(0, 15, 1, () => {
+          c.scale(1, 0.22);
+          dot(0, 0, 41, '#34582680');
+        });
+        if (hurt > 0) dot(0, 0, 32, '#ff624797');
+        c.scale(1, 1 + 0.035 * Math.sin(t * 2.6));
+        sprite(0, 0, 0, 83);
+        if (hurt > 0) text('−1', 30, -17, 18, '#ff725b', dark, 3);
+        else
+          for (let i = 0; i < 2; i++) {
+            const q = (t * 0.58 + i * 0.5) % 1;
+            c.globalAlpha = Math.sin(q * Math.PI);
+            text('Z', 27 + 22 * q, -7 - 18 * q, 11 + q * 7, '#fff', '#27376e', 3);
+          }
       });
     }
     function enemy(e) {
@@ -423,7 +447,7 @@
         hurt = 0.42;
         shake = 0.22;
       }
-      if (type === 'open' && data.level === 7) {
+      if (type === 'open' && data.level === Ring.THUNDER) {
         shake = 0.4;
         flash = 0.46;
       }
@@ -440,25 +464,38 @@
           dy = e.y - a.y;
         c.save();
         c.globalAlpha = 1 - u / 0.17;
-        if (n === 7) {
+        if (n === Ring.THUNDER) {
           for (let j = 1; j < 12; j++) {
             const z = 10 * Math.sin(j * 48 + Math.floor(t * 50));
             pts.push(a.x + (dx * j) / 12 + z, a.y + (dy * j) / 12 - z);
           }
           pts.push(e.x, e.y);
-          poly(pts, null, '#5367ff', 7);
-          poly(pts, null, '#7dfbff', 4);
-          poly(pts, null, 'white', 2);
+          poly(pts, null, '#5367ff', 5);
+          poly(pts, null, '#7dfbff', 3);
+          poly(pts, null, 'white', 1.3);
         } else {
-          const k = u / 0.17;
-          poly([a.x + dx * k, a.y + dy * k, e.x, e.y], null, colors[n], 4);
-          poly([a.x + dx * k, a.y + dy * k, e.x, e.y], null, '#fff', 1.5);
+          at(e.x, e.y, 1, () => {
+            c.rotate(Math.atan2(dy, dx));
+            for (let j = 0; j < 5; j++) {
+              c.rotate(TAU / 5);
+              poly([3 + u * 65, 0, 15 + u * 90, 1], null, j % 2 ? colors[n] : '#fff7b7', 2.7);
+            }
+          });
         }
         star(e.x, e.y, 15, '#fffed3');
         c.restore();
         return;
       }
-      if (['short', 'bite'].includes(e.type)) return;
+      if (e.type === 'bite') {
+        if (u > 0.32) return;
+        const q = u / 0.32;
+        at(0, -204 + 54 * Math.sin(q * Math.PI), 1, () => {
+          c.globalAlpha = Math.min(1, 3 * (1 - q));
+          sprite(e.elite ? 3 : 1, 0, 0, e.elite ? 49 : 36);
+        });
+        return;
+      }
+      if (e.type === 'short') return;
       const dead = e.type === 'kill',
         big = e.type === 'merge' || e.type === 'open';
       const col = dead ? '#b83eb7' : colors[e.level] || '#ffd13e';
@@ -550,12 +587,14 @@
     }
     function controls(drag) {
       const msg = drag
-        ? g.slots[drag.i] === 7
-          ? '雷霆剑 · 全场攻击'
-          : g.slots[drag.i] + ' 级剑 · 伤害 ' + Ring.blades[g.slots[drag.i]].damage
-        : g.slots.includes(-2)
-          ? '点宝箱开剑'
-          : '同级剑拖到一起合成';
+        ? g.slots[drag.i] === Ring.THUNDER
+          ? '雷霆剑 · 全场扫击'
+          : '单刃伤害 ' +
+            Ring.blades[g.slots[drag.i]].damage +
+            ' · ' +
+            Ring.blades[g.slots[drag.i]].count +
+            ' 刃'
+        : '拖动相同数字的剑合成';
       at(cx, actionY - 6 * ui, ui, () => {
         text(msg, 0, -5, 17, '#fffde7', '#355527', 4);
         if (!drag) {
@@ -570,9 +609,17 @@
         Math.floor(g.elapsed / 60) + ':' + String(Math.floor(g.elapsed % 60)).padStart(2, '0');
       at(cx, cy, Math.min(ui, s * 1.14), () => {
         sprite(won ? 0 : 3, 0, -99, 94);
-        text(won ? '守住了！' : '小骑士失守', 0, -23, 32, '#ffdd51', bark, 6);
+        text(won ? '守住了！' : '被咬醒了', 0, -23, 32, '#ffdd51', bark, 6);
         text(won ? '十波全过   ' + clock : '撑到第 ' + g.wave + ' 波', 0, 21, 22, '#fff', bark, 4);
-        text('最高合成  ' + (g.highest ? g.highest + ' 级' : '无'), 0, 63, 17, '#fffbd7', bark, 4);
+        text(
+          '最高合成伤害  ' + (g.highest ? Ring.blades[g.highest].damage : '无'),
+          0,
+          63,
+          17,
+          '#fffbd7',
+          bark,
+          4,
+        );
         text('雷霆剑  ' + (g.thunder ? '已获得' : '未获得'), 0, 92, 17, '#fffbd7', bark, 4);
       });
     }
@@ -589,21 +636,29 @@
           road();
           Ring.cells.forEach(tile);
           Ring.cells.forEach((p, i) => {
-            if (drag?.i === i) return;
+            if (g.slots[i] > 0) at(p.x, p.y, 1, () => rotor(i, p, drag?.i === i));
+          });
+          Ring.cells.forEach((p, i) => {
             const n = g.slots[i];
-            if (n > 0) at(p.x, p.y, 1, () => sword(n));
-            if (n === Ring.CHEST) at(p.x, p.y, 1, chest);
+            at(p.x, p.y, 1, () => {
+              if (n === Ring.LOCK) lock(i, Ring.prices[g.bought], g.gold >= Ring.prices[g.bought]);
+              if (n === Ring.CHEST) chest(i);
+            });
           });
           hero();
           for (const e of g.enemies) if (e.hp > 0) enemy(e);
           events.forEach(fx);
+          Ring.cells.forEach((p, i) => {
+            const n = g.slots[i];
+            if (n > 0 && drag?.i !== i) at(p.x, p.y, 1, () => hub(n));
+          });
           if (drag && g.slots[drag.i] > 0) {
             const n = g.slots[drag.i],
               p = Ring.cells[drag.target] || drag;
             dot(p.x, p.y, Ring.blades[n].radius, '#3effda25', '#fffec7', 2);
             if (drag.target >= 0 && g.slots[drag.target] >= 0)
               rect(p.x - 32, p.y - 32, 64, 64, 8, null, '#fffdd5', 4);
-            at(drag.x, drag.y, 1.23, () => sword(n));
+            at(drag.x, drag.y, 1.15, () => hub(n));
           }
         });
       } else result();
@@ -627,7 +682,7 @@
       events = [];
       shake = flash = hurt = 0;
     }
-    const api = { draw, resize, button, controls, world, action, boxAt, cellAt, safe, effect, reset };
+    const api = { draw, resize, button, controls, world, action, cellAt, safe, effect, reset };
     return api;
   };
 })();

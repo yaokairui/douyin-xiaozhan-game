@@ -32,8 +32,6 @@
           app.save();
           return dy.enterDetail();
         }
-        const i = app.boxAt(start);
-        if (i >= 0 && app.boxAt(p) === i) Ring.open(app.game, i, app.emit);
       },
       draw(v) {
         v.button('守住他！', down && app.action(down));

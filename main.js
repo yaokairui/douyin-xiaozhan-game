@@ -2,7 +2,7 @@
   const ready = dy.deferFeedReady();
   const canvas = document.getElementById('game');
   const view = Ring.view(canvas);
-  const key = 'ring-knight-v1';
+  const key = 'ring-sleeper-v2';
   let visible = false,
     scene,
     wanted,
@@ -49,7 +49,6 @@
     world: (p) => view.world(p),
     safe: (p) => view.safe(p),
     action: (p) => view.action(p),
-    boxAt: (p) => view.boxAt(p, app.game),
     cellAt: (p) => view.cellAt(p),
   };
   const scenes = { feed: Ring.feed(app) };
